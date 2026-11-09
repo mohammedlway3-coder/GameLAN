@@ -274,7 +274,7 @@ func _add_custom_building_parts(parent: Node3D, building_index: int) -> void:
         return
     var recipe: Array = recipes[building_index]
     for part_variant in recipe:
-        if not part_variant is Array or part_variant.size() < 8:
+        if not (part_variant is Array) or part_variant.size() < 8:
             continue
         var part: Array = part_variant
         var part_type := str(part[0])
