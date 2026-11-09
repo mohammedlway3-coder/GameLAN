@@ -1,6 +1,6 @@
 # Pixel Mix Arcade — Godot 4 conversion
 
-This is the beginning of the native Godot 4 / GDScript conversion of the uploaded `Pixel_Mix_Arcade_45_3D.html`. It lives in `pixel_mix_arcade/` on the repository's `main` branch.
+This is the native Godot 4 / GDScript conversion of the uploaded `Pixel_Mix_Arcade_45_3D.html`. It lives in `pixel_mix_arcade/` on the repository's `main` branch.
 
 ## What's in this first conversion milestone
 
