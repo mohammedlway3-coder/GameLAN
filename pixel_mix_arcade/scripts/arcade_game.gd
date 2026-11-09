@@ -834,7 +834,7 @@ func _tap_extended(x: float, y: float) -> void:
             if y > 340.0:
                 var upgrade := clampi(int(x / 300.0), 0, 2)
                 var prices: Array[float] = [20.0, 120.0, 650.0]
-            var price: float = prices[upgrade] * pow(1.8, park_upgrades[upgrade])
+                var price: float = prices[upgrade] * pow(1.8, park_upgrades[upgrade])
                 if park_cash >= price:
                     park_cash -= price
                     park_upgrades[upgrade] += 1
