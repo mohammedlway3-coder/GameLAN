@@ -377,6 +377,462 @@ func _process(delta: float) -> void:
             _step_extended(delta)
     queue_redraw()
 
+
+func _init_extended_game() -> void:
+    if game_id == "pacman":
+        maze_width = 18
+        maze_height = 10
+        for y in range(maze_height):
+            for x in range(maze_width):
+                var wall := x == 0 or y == 0 or x == maze_width - 1 or y == maze_height - 1
+                if (x == 4 and y > 1 and y < 7) or (x == 9 and y > 2 and y < 8) or (x == 14 and y > 1 and y < 7):
+                    wall = true
+                maze_walls.append(wall)
+                pac_dots.append(not wall)
+        pac_dots[maze_width + 1] = false
+    elif game_id in ["simon", "gridmem", "slots"]:
+        sequence.append(rng.randi_range(0, 3 if game_id == "simon" else 8))
+        sequence_input = false
+        sequence_show_index = 0
+        sequence_show_timer = 0.65
+    elif game_id in ["mathq", "quiz"]:
+        _new_question()
+    elif game_id in ["balloons", "aim", "duck", "wbomb", "missile", "lasers", "beat"]:
+        _spawn_extended_entity()
+    elif game_id in ["racer", "ski", "zombie", "invaders", "asteroids", "coins", "gflip", "cave"]:
+        player_pos = Vector2(W / 2.0, H - 80.0)
+    elif game_id in ["platform", "skyhop"]:
+        player_pos = Vector2(W / 2.0, 430.0)
+        for i in range(7):
+            entities.append({"kind":"platform", "pos":Vector2(120.0 + float((i * 173) % 680), 500.0 - float(i) * 72.0), "vel":Vector2.ZERO, "radius":48.0})
+        player_velocity.y = -420.0
+    elif game_id == "frog":
+        player_pos = Vector2(W / 2.0, H - 48.0)
+        for row in range(1, 8, 2):
+            for col in range(2):
+                entities.append({"kind":"car", "pos":Vector2(float(col) * 470.0 + rng.randf_range(0, 250), 500.0 - float(row) * 58.0), "vel":Vector2(110.0 + row * 12.0, 0), "radius":32.0})
+    elif game_id == "rps":
+        question_round = 0
+    elif game_id == "draw":
+        draw_wait = rng.randf_range(1.5, 3.5)
+    elif game_id in ["stroop", "hilo", "power", "darts"]:
+        _new_extended_prompt()
+    elif game_id == "bounce":
+        ball = Vector2(W / 2.0, 250.0)
+        ball_velocity = Vector2(220.0, 240.0)
+        paddle_x = W / 2.0
+    elif game_id == "lander":
+        player_pos = Vector2(W / 2.0, 130.0)
+        lander_speed = 0.0
+    elif game_id == "tycoon":
+        park_cash = 0.0
+        park_income = 0.0
+        park_upgrades = [0, 0, 0]
+
+func _spawn_extended_entity() -> void:
+    var kind := "target"
+    var pos := Vector2(rng.randf_range(55.0, W - 55.0), H + 30.0)
+    var vel := Vector2(0.0, -rng.randf_range(90.0, 180.0))
+    var radius := 24.0
+    match game_id:
+        "duck":
+            kind = "duck"
+            pos.y = rng.randf_range(150.0, 430.0)
+            pos.x = -30.0
+            vel = Vector2(rng.randf_range(140.0, 230.0), rng.randf_range(-25.0, 25.0))
+        "missile":
+            kind = "meteor"
+            pos.y = 75.0
+            vel = Vector2(rng.randf_range(-25.0, 25.0), rng.randf_range(85.0, 145.0))
+            radius = 20.0
+        "lasers":
+            kind = "laser"
+            pos = Vector2(rng.randf_range(100.0, 800.0), 465.0)
+            vel = Vector2.ZERO
+            radius = 34.0
+        "beat":
+            kind = "note"
+            pos = Vector2(rng.randf_range(90.0, 810.0), 75.0)
+            vel = Vector2(0.0, rng.randf_range(180.0, 260.0))
+        "wbomb":
+            kind = "decoy" if rng.randf() < 0.3 else "friendly"
+            pos.y = rng.randf_range(130.0, 460.0)
+            vel = Vector2(rng.randf_range(-70.0, 70.0), rng.randf_range(-40.0, 40.0))
+        "balloons":
+            kind = "balloon"
+        "aim":
+            kind = "target"
+            pos.y = rng.randf_range(130.0, 460.0)
+            vel = Vector2.ZERO
+    entities.append({"kind":kind, "pos":pos, "vel":vel, "radius":radius, "life":4.0})
+
+func _new_question() -> void:
+    question_round += 1
+    question_timer = 8.0
+    question_options.clear()
+    if game_id == "mathq":
+        var a := rng.randi_range(2, 20)
+        var b := rng.randi_range(2, 20)
+        question_text = "%d + %d = ?" % [a, b]
+        question_answer = a + b
+        question_options = [str(question_answer), str(question_answer + rng.randi_range(1, 5)), str(maxi(0, question_answer - rng.randi_range(1, 5))), str(question_answer + 9)]
+        question_options.shuffle()
+    else:
+        var prompts := ["Which planet is known as the Red Planet?", "How many sides does a hexagon have?", "Which animal is the largest mammal?", "What is the frozen form of water called?", "How many minutes are in one hour?"]
+        var answers := ["Mars", "6", "Blue whale", "Ice", "60"]
+        var idx := rng.randi_range(0, prompts.size() - 1)
+        question_text = prompts[idx]
+        question_options = [answers[idx], "Venus", "12", "Steam"]
+        if idx == 1: question_options = ["4", "5", "6", "8"]
+        if idx == 4: question_options = ["30", "45", "60", "90"]
+        question_answer = question_options.find(answers[idx])
+        question_options.shuffle()
+        question_answer = question_options.find(answers[idx])
+
+func _new_extended_prompt() -> void:
+    if game_id == "stroop":
+        target_color = rng.randi_range(0, 3)
+        var words := ["RED", "BLUE", "GREEN", "YELLOW"]
+        question_text = words[rng.randi_range(0, 3)]
+    elif game_id == "hilo":
+        card_value = rng.randi_range(2, 14)
+        question_text = "CARD  %d" % card_value
+    elif game_id in ["power", "darts"]:
+        target_value = rng.randi_range(0, 100)
+        question_text = "STOP NEAR 50"
+    question_timer = 0.0
+
+func _step_extended(delta: float) -> void:
+    world_clock += delta
+    match game_id:
+        "pacman":
+            move_clock += delta
+            if move_clock >= 0.17:
+                move_clock = 0.0
+                var next_pos := pac_pos + pac_dir
+                if pac_dir != Vector2i.ZERO and not _maze_wall(next_pos):
+                    pac_pos = next_pos
+                    var dot_idx := pac_pos.y * maze_width + pac_pos.x
+                    if pac_dots[dot_idx]:
+                        pac_dots[dot_idx] = false
+                        score += 5
+                for i in range(pac_ghosts.size()):
+                    var choices: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+                    choices.shuffle()
+                    for direction in choices:
+                        var candidate: Vector2i = pac_ghosts[i] + direction
+                        if not _maze_wall(candidate):
+                            pac_ghosts[i] = candidate
+                            break
+                for ghost in pac_ghosts:
+                    if ghost == pac_pos:
+                        _finish("A ghost caught you!")
+                        return
+                var remaining := false
+                for dot in pac_dots:
+                    if dot:
+                        remaining = true
+                        break
+                if not remaining:
+                    _finish("Maze cleared!")
+        "zombie", "invaders", "asteroids", "racer", "ski", "coins", "gflip":
+            spawn_clock += delta
+            var interval := 0.85 if game_id in ["zombie", "invaders"] else 0.68
+            if spawn_clock >= interval:
+                spawn_clock = 0.0
+                var kind := "hazard"
+                if game_id == "coins" and rng.randf() < 0.65:
+                    kind = "coin"
+                var y_start := -20.0
+                var vx := rng.randf_range(-45.0, 45.0)
+                if game_id == "duck": y_start = rng.randf_range(120.0, 430.0)
+                entities.append({"kind":kind, "pos":Vector2(rng.randf_range(35.0, W - 35.0), y_start), "vel":Vector2(vx, rng.randf_range(150.0, 250.0)), "radius":24.0})
+            _step_falling_entities(delta)
+            if game_id == "gflip":
+                player_velocity.y += (720.0 if player_velocity.y >= 0.0 else -720.0) * delta
+                player_pos.y += player_velocity.y * delta
+                if player_pos.y < 100.0 or player_pos.y > H - 45.0:
+                    _finish("Gravity got away from you!")
+            else:
+                player_pos.x = clampf(player_pos.x, 35.0, W - 35.0)
+                if world_clock >= 45.0:
+                    _finish("Course cleared! Score: %d" % score)
+        "platform", "skyhop":
+            player_velocity.y += 900.0 * delta
+            player_pos += player_velocity * delta
+            for item in entities:
+                if item.kind == "platform":
+                    var platform_pos: Vector2 = item.pos
+                    if player_velocity.y > 0.0 and player_pos.y + 22.0 >= platform_pos.y - 8.0 and player_pos.y + 22.0 <= platform_pos.y + 20.0 and absf(player_pos.x - platform_pos.x) < 55.0:
+                        player_velocity.y = -460.0
+                        score += 1
+            if player_pos.y < 200.0:
+                for i in range(entities.size()):
+                    if entities[i].kind == "platform":
+                        var p: Vector2 = entities[i].pos
+                        p.y += 180.0 * delta
+                        entities[i].pos = p
+                player_pos.y = 200.0
+            if player_pos.y > H + 40.0:
+                _finish("You fell! Height: %d" % score)
+        "frog":
+            for i in range(entities.size()):
+                var car: Dictionary = entities[i]
+                var p: Vector2 = car.pos
+                p.x = fposmod(p.x + car.vel.x * delta, W + 80.0) - 40.0
+                car.pos = p
+                entities[i] = car
+                if p.distance_to(player_pos) < 34.0:
+                    _finish("Traffic blocked your hop!")
+            if player_pos.y < 80.0:
+                score += 1
+                player_pos = Vector2(W / 2.0, H - 48.0)
+        "cave":
+            var center_y := 290.0 + sin(world_clock * 1.3) * 95.0
+            player_pos.x = 180.0 + fmod(world_clock * 100.0, 500.0)
+            if player_pos.x > 680.0:
+                player_pos.x = 180.0
+                score += 1
+            if absf(player_pos.y - center_y) > 105.0:
+                _finish("You touched the cave wall!")
+        "missile", "balloons", "aim", "duck", "wbomb", "beat", "lasers":
+            spawn_clock += delta
+            if spawn_clock >= (0.8 if game_id == "missile" else 1.15):
+                spawn_clock = 0.0
+                _spawn_extended_entity()
+            _step_falling_entities(delta)
+            if game_id == "missile" and world_clock >= 35.0:
+                _finish("The meteor shower passed!")
+            elif game_id == "beat" and world_clock >= 35.0:
+                _finish("Beat complete! Score: %d" % score)
+            elif game_id == "lasers" and world_clock >= 30.0:
+                _finish("Laser course complete!")
+        "simon", "gridmem", "slots":
+            if not sequence_input:
+                sequence_show_timer -= delta
+                if sequence_show_timer <= 0.0:
+                    sequence_show_index += 1
+                    if sequence_show_index >= sequence.size():
+                        sequence_input = true
+                        sequence_show_index = -1
+                    else:
+                        sequence_show_timer = 0.55
+        "draw":
+            if not draw_go:
+                draw_wait -= delta
+                if draw_wait <= 0.0:
+                    draw_go = true
+                    draw_started = world_clock
+        "mathq", "quiz":
+            question_timer -= delta
+            if question_timer <= 0.0:
+                _new_question()
+                if game_id == "mathq" and question_round >= 8:
+                    _finish("Math round complete! Score: %d" % score)
+                elif game_id == "quiz" and question_round >= 5:
+                    _finish("Quiz complete! Score: %d" % score)
+        "stroop":
+            question_timer += delta
+        "hilo":
+            question_timer += delta
+        "power", "darts":
+            question_timer += delta
+            target_value = int(fposmod(float(target_value) + 145.0 * delta, 100.0))
+        "bounce":
+            ball += ball_velocity * delta
+            if ball.x < 18.0 or ball.x > W - 18.0: ball_velocity.x *= -1.0
+            if ball.y < 90.0: ball_velocity.y = absf(ball_velocity.y)
+            var paddle_rect := Rect2(paddle_x - 75.0, H - 50.0, 150.0, 18.0)
+            if ball_velocity.y > 0.0 and paddle_rect.has_point(Vector2(ball.x, ball.y + 10.0)):
+                ball_velocity.y = -absf(ball_velocity.y) * 1.025
+                ball_velocity.x += (ball.x - paddle_x) * 1.5
+                score += 1
+            if ball.y > H:
+                _finish("Ball dropped! Score: %d" % score)
+        "lander":
+            lander_speed += 185.0 * delta
+            player_pos.y += lander_speed * delta
+            if player_pos.y >= H - 80.0:
+                if lander_speed < 95.0 and absf(player_pos.x - W / 2.0) < 90.0:
+                    _finish("Safe landing!")
+                else:
+                    _finish("Landing was too rough!")
+        "rps":
+            if question_round >= 10:
+                _finish("Match complete! You won %d rounds." % score)
+        "tycoon":
+            park_income = float(park_upgrades[0]) * 0.7 + float(park_upgrades[1]) * 2.5 + float(park_upgrades[2]) * 7.0
+            park_cash += park_income * delta
+        _:
+            pass
+
+func _maze_wall(cell: Vector2i) -> bool:
+    if cell.x < 0 or cell.x >= maze_width or cell.y < 0 or cell.y >= maze_height:
+        return true
+    return maze_walls[cell.y * maze_width + cell.x]
+
+func _step_falling_entities(delta: float) -> void:
+    for i in range(entities.size() - 1, -1, -1):
+        var item: Dictionary = entities[i]
+        var p: Vector2 = item.pos
+        var v: Vector2 = item.vel
+        p += v * delta
+        item.pos = p
+        item.life = float(item.get("life", 5.0)) - delta
+        entities[i] = item
+        var radius := float(item.get("radius", 22.0))
+        if p.y > H + 35.0 or p.x > W + 45.0 or p.x < -45.0 or float(item.life) <= 0.0:
+            if game_id == "missile" and item.kind == "meteor":
+                _finish("A meteor reached the shield!")
+                return
+            if game_id == "balloons" and item.kind == "balloon":
+                score = maxi(0, score - 1)
+            entities.remove_at(i)
+            continue
+        if game_id in ["zombie", "invaders", "asteroids", "racer", "ski", "coins", "gflip", "lasers"] and item.kind == "hazard":
+            if p.distance_to(player_pos) < radius + 20.0:
+                if game_id == "coins":
+                    _finish("You hit a hazard!")
+                else:
+                    _finish("Collision! Score: %d" % score)
+                return
+        if game_id == "coins" and item.kind == "coin" and p.distance_to(player_pos) < 34.0:
+            score += 5
+            entities.remove_at(i)
+        if game_id == "beat" and item.kind == "note" and p.y > H - 30.0:
+            entities.remove_at(i)
+            score = maxi(0, score - 1)
+
+func _tap_extended(x: float, y: float) -> void:
+    match game_id:
+        "pacman":
+            var center := Vector2(450.0, 300.0)
+            var delta := Vector2(x, y) - center
+            if absf(delta.x) > absf(delta.y):
+                pac_dir = Vector2i.RIGHT if delta.x > 0 else Vector2i.LEFT
+            else:
+                pac_dir = Vector2i.DOWN if delta.y > 0 else Vector2i.UP
+        "simon", "gridmem", "slots":
+            if not sequence_input:
+                return
+            var cols := 2 if game_id == "simon" else 3
+            var cell_w := W / float(cols)
+            var cell_h := 350.0 / float(cols)
+            var col := clampi(int(x / cell_w), 0, cols - 1)
+            var row := clampi(int((y - 105.0) / cell_h), 0, cols - 1)
+            var chosen := row * cols + col
+            if chosen == sequence[sequence_step]:
+                sequence_step += 1
+                score += 5
+                if sequence_step >= sequence.size():
+                    sequence.append(rng.randi_range(0, cols * cols - 1))
+                    sequence_step = 0
+                    sequence_show_index = 0
+                    sequence_show_timer = 0.7
+                    sequence_input = false
+            else:
+                _finish("Sequence broken! Length: %d" % score)
+        "mathq", "quiz":
+            var option_index := clampi(int((y - 160.0) / 85.0), 0, 3)
+            if option_index == question_answer:
+                score += 10
+                _new_question()
+            else:
+                _finish("Not quite! Final score: %d" % score)
+        "stroop":
+            var option := clampi(int(x / (W / 4.0)), 0, 3)
+            var colors := [Color.RED, Color.BLUE, Color.GREEN, Color.YELLOW]
+            var displayed_color := colors[target_color]
+            var word_color := ["RED", "BLUE", "GREEN", "YELLOW"].find(question_text)
+            if option == target_color and word_color != target_color:
+                score += 10
+            elif option == target_color and word_color == target_color:
+                score += 10
+            else:
+                _finish("Wrong colour! Score: %d" % score)
+            _new_extended_prompt()
+        "hilo":
+            var guess_high := x >= W / 2.0
+            var next_card := rng.randi_range(2, 14)
+            if (guess_high and next_card > card_value) or (not guess_high and next_card < card_value):
+                score += 10
+                card_value = next_card
+                question_text = "CARD  %d" % card_value
+            elif next_card == card_value:
+                score += 5
+            else:
+                _finish("Next card was %d. Score: %d" % [next_card, score])
+        "draw":
+            if not draw_go:
+                _finish("Too early! Wait for GO.")
+            else:
+                var reaction := int((world_clock - draw_started) * 1000.0)
+                score = maxi(0, 1000 - reaction)
+                _finish("Reaction: %d ms" % reaction)
+        "rps":
+            var player_choice := clampi(int(x / (W / 3.0)), 0, 2)
+            var cpu_choice := rng.randi_range(0, 2)
+            question_round += 1
+            if player_choice == cpu_choice:
+                message = "Draw round!"
+            elif (player_choice - cpu_choice + 3) % 3 == 1:
+                score += 1
+                message = "You win the round!"
+            else:
+                tap_count += 1
+                message = "CPU wins the round."
+        "power", "darts":
+            var difference := absf(float(target_value) - 50.0)
+            if difference <= 7.0:
+                score += int(100.0 - difference * 8.0)
+                _new_extended_prompt()
+            else:
+                _finish("Timing missed! Score: %d" % score)
+        "missile", "balloons", "aim", "duck", "wbomb":
+            for i in range(entities.size() - 1, -1, -1):
+                var item: Dictionary = entities[i]
+                if Vector2(item.pos).distance_to(Vector2(x, y)) <= float(item.get("radius", 24.0)) + 12.0:
+                    if item.kind == "decoy":
+                        score = maxi(0, score - 5)
+                    else:
+                        score += 10
+                    entities.remove_at(i)
+                    break
+        "beat":
+            var best_index := -1
+            var best_distance := 9999.0
+            for i in range(entities.size()):
+                if entities[i].kind == "note":
+                    var distance := absf(entities[i].pos.y - (H - 85.0))
+                    if distance < best_distance:
+                        best_distance = distance
+                        best_index = i
+            if best_index >= 0 and best_distance < 75.0:
+                entities.remove_at(best_index)
+                score += 10
+            else:
+                score = maxi(0, score - 2)
+        "frog":
+            if y < H / 2.0: player_pos.y -= 58.0
+            elif x < W / 2.0: player_pos.x -= 55.0
+            else: player_pos.x += 55.0
+            player_pos.x = clampf(player_pos.x, 45.0, W - 45.0)
+        "lander":
+            lander_speed = maxf(0.0, lander_speed - 260.0)
+            lander_fuel = maxf(0.0, lander_fuel - 3.0)
+            player_pos.y = maxf(100.0, player_pos.y - 10.0)
+        "tycoon":
+            if y > 340.0:
+                var upgrade := clampi(int(x / 300.0), 0, 2)
+                var price := [20.0, 120.0, 650.0][upgrade] * pow(1.8, park_upgrades[upgrade])
+                if park_cash >= price:
+                    park_cash -= price
+                    park_upgrades[upgrade] += 1
+            else:
+                park_cash += 1.0 + park_income * 0.5
+        _:
+            pass
+
 func _step_dodge(delta: float) -> void:
     spawn_timer += delta
     if spawn_timer >= 0.62:
