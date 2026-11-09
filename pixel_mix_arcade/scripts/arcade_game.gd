@@ -245,7 +245,7 @@ func _step_flappy(delta: float) -> void:
         pipes[i].position.x -= 190 * delta
         pipes[i + 1].position.x -= 190 * delta
         if pipes[i].position.x < -80:
-            _set_pipe_pair(i / 2, 940)
+            _set_pipe_pair(int(i / 2), 940)
             score += 1
     var bird := Rect2(150, flappy_y - 14, 28, 28)
     if flappy_y < 78 or flappy_y > H - 12:
