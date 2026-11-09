@@ -15,7 +15,7 @@ Last updated: 2026-11-09
 
 ## Latest batch
 
-Minesweeper, Connect Four, 2048, Lights Out, Slide Puzzle, Tower Stack, Dodge Rain, Fruit Catcher, Dino Runner, and Whack-a-Mole now have dedicated gameplay logic, touch input, scoring, and end conditions in GDScript. 2048 supports swipe and keyboard controls.
+All 51 arcade catalogue entries now have first-pass dedicated gameplay rulesets, including the earlier 18 games and the remaining maze, reaction, memory, racing, platform, timing, trivia, and arcade-action entries. The source concepts involving weapons or wagering have been reworked as non-weapon, non-wager arcade challenges.
 
 ## Source inventory
 
@@ -34,8 +34,12 @@ The uploaded HTML source identifies a catalogue of arcade minigames and five 3D 
 
 ## Not complete yet
 
-- [ ] Port the remaining minigames' original rules and visuals
-- [ ] Rebuild all five 3D worlds' unique building models, player movement, animations, camera controls and source-specific progression
+- [x] Give all 51 age-appropriate minigame catalogue entries a first-pass playable GDScript ruleset
+- [ ] Refine each minigame to improve original-rule accuracy, visuals, sound, balancing, and touch ergonomics
+- [x] Apply shared one-finger orbit / two-finger pinch camera controls and reset framing across all five 3D worlds
+- [x] Add shared visitor, passive-income, XP/level unlock and rebirth progression
+- [x] Add Theme Park Tycoon-style park entry pricing, visitor needs/happiness, services, cleanliness/rating and a starter mission
+- [ ] Expand world-specific building models, placement/build mode, animations and deeper progression
 - [ ] Load and validate JSON mod packs in Godot
 - [ ] Connect each game to game-specific LAN state synchronization
 - [ ] Add LAN lobby roster/ready UI and per-game multiplayer rules
