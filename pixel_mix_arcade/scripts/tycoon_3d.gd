@@ -228,6 +228,10 @@ func _add_building(index: int, at: Vector3) -> void:
     mat.metallic = 0.15
     mesh_instance.material_override = mat
     mesh_instance.position.y = box.size.y / 2.0
+    if world_id == "park3d" and index == 0:
+        mesh_instance.position.y = 1.5
+    elif world_id == "park3d" and index == 1:
+        mesh_instance.position.y = 1.1
     group.add_child(mesh_instance)
     group.scale = Vector3.ONE * (0.001 if owned[index] == 0 else 1.0 + minf(0.6, owned[index] * 0.05))
     group.name = "Building_%d" % index
@@ -348,7 +352,7 @@ func _cost(index: int) -> float:
     return 35.0 * pow(1.72, owned[index]) * pow(1.85, rebirths)
 
 func _service_cost(index: int) -> float:
-    return [120.0, 145.0, 180.0, 75.0][index] * pow(1.9, service_counts[index])
+    return [120.0, 145.0, 180.0, 75.0, 90.0][index] * pow(1.9, service_counts[index])
 
 func _xp_needed() -> float:
     return 80.0 * pow(float(level), 1.42)
@@ -429,7 +433,7 @@ func _rebirth() -> void:
     cash = 0
     lifetime = 0
     owned = [0, 0, 0, 0, 0, 0]
-    service_counts = [0, 0, 0, 0]
+    service_counts = [0, 0, 0, 0, 0]
     _rebuild_guest_visuals()
     for i in range(6):
         var group := scene_root.get_node_or_null("Building_%d" % i) as Node3D
