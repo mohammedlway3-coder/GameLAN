@@ -401,6 +401,8 @@ func _rebirth() -> void:
     cash = 0
     lifetime = 0
     owned = [0, 0, 0, 0, 0, 0]
+    service_counts = [0, 0, 0, 0]
+    _rebuild_guest_visuals()
     for i in range(6):
         var group := scene_root.get_node_or_null("Building_%d" % i) as Node3D
         if group:
@@ -426,7 +428,7 @@ func _reset_camera() -> void:
 func _is_world_area(position: Vector2) -> bool:
     return position.y > 185.0 and position.y < size.y - 205.0
 
-func _unhandled_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
     if event is InputEventScreenTouch:
         var touch_id: int = event.index
         if event.pressed:
@@ -517,7 +519,7 @@ func _refresh_ui() -> void:
             upgrade_buttons[i].text = "UNLOCK AT LV %d" % [1, 2, 3, 4, 6, 8][i]
     if world_id == "park3d":
         for i in range(4):
-            service_labels[i].text = ["Food Stall", "Drink Stall", "Restroom", "Bench"][i] + "  •  Owned: %d" % service_counts[i]
+            service_labels[i].text = "%s  •  Owned: %d" % [["Food Stall", "Drink Stall", "Restroom", "Bench"][i], service_counts[i]]
             service_buttons[i].text = "BUY $%s" % _format(_service_cost(i))
             service_buttons[i].disabled = cash < _service_cost(i)
 
@@ -583,8 +585,6 @@ func _step_guests(delta: float) -> void:
                 guest_happiness = minf(100.0, guest_happiness + 1.2)
             else:
                 guest_happiness = maxf(25.0, guest_happiness - 0.3)
-            if float(item.get("spent", false)) == 0.0:
-                item["spent"] = true
             _refresh_ui()
         guest_nodes[i] = item
     visitors = guest_nodes.size()
