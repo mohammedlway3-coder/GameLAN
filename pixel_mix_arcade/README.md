@@ -1,0 +1,46 @@
+# Pixel Mix Arcade — Godot 4 conversion
+
+This is the beginning of the native Godot 4 / GDScript conversion of the uploaded `Pixel_Mix_Arcade_45_3D.html`. It lives in `pixel_mix_arcade/` on the repository's `main` branch.
+
+## What's in this first conversion milestone
+
+- Native Godot project configuration with the Compatibility renderer selected for Android-oriented rendering.
+- Arcade home screen with the age-appropriate minigame catalogue found in the HTML source.
+- Five 3D world/tycoon entries from the HTML source: Pizza Empire, Farm Simulator, Space Miner, Theme Park, and Robot Factory.
+- LAN host/join networking foundation using ENet over UDP port 7777.
+- Initial playable GDScript ports: Snake, Pong, Breakout, Flappy Flyer, Tic-Tac-Toe, Memory Match, Tap Rush, and Number Sprint.
+- A reusable 3D tycoon framework with procedural 3D scene, upgrades, income, saving, and rebirth progression.
+- Local high-score saving for supported arcade games.
+
+## Honest porting status
+
+This is **not yet a complete conversion** of every original game. The source HTML contains many individual JavaScript game implementations and a Three.js-based 3D system. The home screen lists the games, but the games not yet implemented in GDScript currently show an explicit porting-queue screen. The 3D tycoon framework is a native Godot recreation of the core build/income loop; its original detailed models, animations, and all source-specific systems still need to be ported.
+
+The original adults-only card pack is intentionally omitted. It is not included in this teen-appropriate build.
+
+## Open in Godot
+
+1. Install Godot 4.x.
+2. Import `pixel_mix_arcade/project.godot`.
+3. Run the main scene.
+
+## LAN
+
+- Host and join devices must be on the same Wi-Fi/LAN.
+- The host taps **HOST LAN**.
+- Other devices enter the host's local IPv4 address and tap **JOIN LAN**.
+- ENet uses UDP port 7777.
+- This milestone provides the session manager and reliable event relay. Each individual minigame still needs its own authoritative multiplayer rules and state synchronization before it can be called fully multiplayer.
+
+## Android APK
+
+The project uses Godot's Compatibility renderer, but an Android export preset, package ID, app icon, signing configuration, and export-template/SDK setup have not yet been added. Those are a later packaging step.
+
+## Next porting work
+
+1. Complete Maze Chomp, Zombie Shooter, Space Invaders, Asteroids, Dino Runner, Minesweeper, Connect Four, and 2048.
+2. Port the remaining 2D games in the original catalogue.
+3. Rebuild the five original 3D worlds' individual building models, player controls, UI, progression and animations.
+4. Port data-only mod packs and themes, with validation.
+5. Add and test game-specific LAN synchronization for every supported multiplayer mode.
+6. Run Godot editor validation and two-device LAN tests, then configure Android APK export.
