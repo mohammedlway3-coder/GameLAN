@@ -218,7 +218,7 @@ func _income_per_second() -> float:
     return total * pow(2.0, rebirths)
 
 func _tap_income() -> void:
-    var amount := (1.0 + owned.reduce(func(a, b): return a + b, 0) * 0.2) * pow(2.0, rebirths)
+    var amount := (1.0 + _total_owned() * 0.2) * pow(2.0, rebirths)
     cash += amount
     lifetime += amount
     _refresh_ui()
