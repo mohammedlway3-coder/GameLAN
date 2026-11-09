@@ -111,7 +111,7 @@ func _register_mod(data: Dictionary, source_path: String) -> bool:
 func validate_mod(data: Dictionary) -> String:
     if not _valid_id(str(data.get("id", ""))):
         return "ID must use 2-48 lowercase letters, numbers, or underscores."
-    if str(data.get("name", "")).strip_edges().is_empty():
+    if not data.has("themes") and str(data.get("name", "")).strip_edges().is_empty():
         return "A mod name is required."
 
     if data.has("tycoon"):
