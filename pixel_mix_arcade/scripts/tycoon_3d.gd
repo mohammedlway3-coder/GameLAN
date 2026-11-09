@@ -473,7 +473,8 @@ func _cost(index: int) -> float:
     return 35.0 * pow(1.72, owned[index]) * pow(1.85, rebirths)
 
 func _service_cost(index: int) -> float:
-    return [120.0, 145.0, 180.0, 75.0, 90.0][index] * pow(1.9, service_counts[index])
+    var costs: Array[float] = [120.0, 145.0, 180.0, 75.0, 90.0]
+    return costs[index] * pow(1.9, service_counts[index])
 
 func _xp_needed() -> float:
     return 80.0 * pow(float(level), 1.42)
@@ -675,15 +676,17 @@ func _refresh_ui() -> void:
             mission_label.text = "Goal: own 3 attractions and 1 food stall for $500 + 50 XP"
             mission_button.text = "CLAIM PARK GOAL"
             mission_button.disabled = not (_total_owned() >= 3 and service_counts[0] >= 1)
+    var unlock_levels: Array[int] = [1, 2, 3, 4, 6, 8]
     for i in range(mini(6, upgrade_labels.size())):
         upgrade_labels[i].text = "%s  •  Owned: %d" % [world_data.buildings[i], owned[i]]
         upgrade_buttons[i].text = "BUY  %s%s" % [world_data.get("currency", "$"), _format(_cost(i))]
-        upgrade_buttons[i].disabled = cash < _cost(i) or level < [1, 2, 3, 4, 6, 8][i]
+        upgrade_buttons[i].disabled = cash < _cost(i) or level < unlock_levels[i]
         if level < [1, 2, 3, 4, 6, 8][i]:
-            upgrade_buttons[i].text = "UNLOCK AT LV %d" % [1, 2, 3, 4, 6, 8][i]
+            upgrade_buttons[i].text = "UNLOCK AT LV %d" % unlock_levels[i]
     if world_id == "park3d":
+        var service_names: Array[String] = ["Food Stall", "Drink Stall", "Restroom", "Bench", "Trash Can"]
         for i in range(5):
-            service_labels[i].text = "%s  •  Owned: %d" % [["Food Stall", "Drink Stall", "Restroom", "Bench", "Trash Can"][i], service_counts[i]]
+            service_labels[i].text = "%s  •  Owned: %d" % [service_names[i], service_counts[i]]
             service_buttons[i].text = "BUY $%s" % _format(_service_cost(i))
             service_buttons[i].disabled = cash < _service_cost(i)
 
@@ -712,7 +715,8 @@ func _spawn_guest() -> void:
     body.height = 0.85
     guest.mesh = body
     var mat := StandardMaterial3D.new()
-    mat.albedo_color = [Color("#ffb43a"), Color("#3df2ff"), Color("#ff2e88"), Color("#8cff75")][randi() % 4]
+    var guest_colors: Array[Color] = [Color("#ffb43a"), Color("#3df2ff"), Color("#ff2e88"), Color("#8cff75")]
+    mat.albedo_color = guest_colors[randi() % 4]
     guest.material_override = mat
     scene_root.add_child(guest)
     var angle := randf() * TAU
