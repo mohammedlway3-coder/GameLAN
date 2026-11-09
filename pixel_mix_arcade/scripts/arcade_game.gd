@@ -1432,6 +1432,162 @@ func _no_2048_moves() -> bool:
             if y < 3 and tile_2048[(y + 1) * 4 + x] == v: return false
     return true
 
+
+func _draw_extended() -> void:
+    var accent := Color("#3df2ff")
+    var player_color := Color("#ffb43a")
+    match game_id:
+        "pacman":
+            for y in range(maze_height):
+                for x in range(maze_width):
+                    var rect := Rect2(90.0 + x * 40.0, 90.0 + y * 44.0, 38.0, 42.0)
+                    var idx := y * maze_width + x
+                    if maze_walls[idx]:
+                        draw_rect(rect, Color("#293d9b"), true)
+                    elif pac_dots[idx]:
+                        draw_circle(rect.get_center(), 3.5, Color("#f4eeff"))
+            draw_circle(Vector2(110.0 + pac_pos.x * 40.0, 112.0 + pac_pos.y * 44.0), 15.0, Color("#ffdf35"))
+            for ghost in pac_ghosts:
+                draw_circle(Vector2(110.0 + ghost.x * 40.0, 112.0 + ghost.y * 44.0), 14.0, Color("#ff6688"))
+            draw_string(ThemeDB.fallback_font, Vector2(20, 535), "Swipe or use arrow keys to move. Collect every dot.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+        "simon", "gridmem", "slots":
+            var cols := 2 if game_id == "simon" else 3
+            var cell_w := 250.0 if cols == 3 else 360.0
+            var cell_h := 115.0
+            var start_x := (W - cell_w * cols) * 0.5
+            for i in range(cols * cols):
+                var rect := Rect2(start_x + float(i % cols) * cell_w + 5.0, 130.0 + float(i / cols) * cell_h, cell_w - 10.0, cell_h - 10.0)
+                var lit := not sequence_input and i == sequence[sequence_show_index] if sequence_show_index >= 0 and sequence_show_index < sequence.size() else false
+                var colors := [Color("#ff6688"), Color("#3df2ff"), Color("#ffb43a"), Color("#4dff88"), Color("#a78bfa"), Color("#f472b6"), Color("#60a5fa"), Color("#facc15"), Color("#fb923c")]
+                draw_rect(rect, colors[i] if lit else colors[i].darkened(0.55), true)
+                draw_rect(rect, Color("#f4eeff"), false, 2.0)
+            draw_string(ThemeDB.fallback_font, Vector2(220, 535), "Watch the pattern, then tap the tiles in order.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+        "mathq", "quiz":
+            draw_string(ThemeDB.fallback_font, Vector2(90, 180), question_text, HORIZONTAL_ALIGNMENT_LEFT, 720, 32, accent)
+            for i in range(4):
+                var rect := Rect2(120.0, 220.0 + i * 76.0, 660.0, 62.0)
+                draw_rect(rect, Color("#35204d"), true)
+                draw_rect(rect, accent, false, 2.0)
+                draw_string(ThemeDB.fallback_font, rect.position + Vector2(28, 41), "%d.  %s" % [i + 1, question_options[i]], HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Color.WHITE)
+            draw_string(ThemeDB.fallback_font, Vector2(20, 535), "Tap the correct answer. Time: %.1f" % maxf(0.0, question_timer), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+        "stroop":
+            var colors := [Color("#ff4d4d"), Color("#4d9dff"), Color("#4dff88"), Color("#ffe45c")]
+            draw_string(ThemeDB.fallback_font, Vector2(330, 245), question_text, HORIZONTAL_ALIGNMENT_LEFT, 400, 64, colors[target_color])
+            draw_string(ThemeDB.fallback_font, Vector2(240, 305), "Tap the ink colour, not the word.", HORIZONTAL_ALIGNMENT_LEFT, 500, 22, Color.WHITE)
+            for i in range(4):
+                draw_rect(Rect2(i * 225 + 12, 380, 205, 95), colors[i], true)
+        "hilo":
+            draw_rect(Rect2(300, 150, 300, 220), Color("#f4eeff"), true)
+            draw_string(ThemeDB.fallback_font, Vector2(390, 285), str(card_value), HORIZONTAL_ALIGNMENT_LEFT, -1, 76, Color("#211536"))
+            draw_rect(Rect2(120, 410, 280, 85), Color("#3b5bd6"), true)
+            draw_rect(Rect2(500, 410, 280, 85), Color("#ff2e88"), true)
+            draw_string(ThemeDB.fallback_font, Vector2(210, 465), "LOWER", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color.WHITE)
+            draw_string(ThemeDB.fallback_font, Vector2(585, 465), "HIGHER", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color.WHITE)
+        "rps":
+            var choices := ["ROCK", "PAPER", "SCISSORS"]
+            for i in range(3):
+                var rect := Rect2(25 + i * 295, 230, 270, 145)
+                draw_rect(rect, [Color("#ffb43a"), Color("#3df2ff"), Color("#ff2e88")][i], true)
+                draw_string(ThemeDB.fallback_font, rect.position + Vector2(38, 82), choices[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("#211536"))
+            draw_string(ThemeDB.fallback_font, Vector2(270, 435), "You: %d  •  CPU: %d" % [score, tap_count], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
+        "draw":
+            var label := "WAIT FOR THE SIGNAL..."
+            if draw_go:
+                label = "GO! TAP NOW!"
+            draw_string(ThemeDB.fallback_font, Vector2(200, 285), label, HORIZONTAL_ALIGNMENT_LEFT, 600, 42, Color("#ffb43a") if draw_go else accent)
+        "power", "darts":
+            draw_rect(Rect2(110, 255, 680, 28), Color("#35204d"), true)
+            draw_rect(Rect2(440, 245, 20, 48), Color("#4dff88"), true)
+            draw_circle(Vector2(110 + target_value * 6.8, 269), 19, Color("#ffb43a"))
+            draw_string(ThemeDB.fallback_font, Vector2(240, 365), "Tap when the moving marker is near the green centre.", HORIZONTAL_ALIGNMENT_LEFT, 500, 20, Color.WHITE)
+        "bounce":
+            draw_circle(ball, 13, Color.WHITE)
+            draw_rect(Rect2(paddle_x - 75, H - 50, 150, 18), accent, true)
+            draw_string(ThemeDB.fallback_font, Vector2(260, 535), "Move the paddle. Keep the ball bouncing.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+        "lander":
+            draw_line(Vector2(300, H - 80), Vector2(600, H - 80), Color("#4dff88"), 6.0)
+            draw_rect(Rect2(player_pos.x - 18, player_pos.y - 18, 36, 36), Color("#d7dce8"), true)
+            draw_string(ThemeDB.fallback_font, Vector2(20, 535), "Tap / Space for gentle thrust. Fuel: %.0f%%  Speed: %.0f" % [lander_fuel, lander_speed], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+        "tycoon":
+            draw_string(ThemeDB.fallback_font, Vector2(300, 160), "PIZZA BUSINESS", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color("#ffb43a"))
+            draw_string(ThemeDB.fallback_font, Vector2(300, 220), "$%.1f" % park_cash, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color.WHITE)
+            draw_string(ThemeDB.fallback_font, Vector2(300, 275), "$%.1f / sec" % park_income, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, accent)
+            for i in range(3):
+                var price := [20.0, 120.0, 650.0][i] * pow(1.8, park_upgrades[i])
+                var rect := Rect2(25 + i * 295, 370, 270, 115)
+                draw_rect(rect, Color("#35204d"), true)
+                draw_string(ThemeDB.fallback_font, rect.position + Vector2(16, 38), ["OVEN", "DELIVERY", "FACTORY"][i], HORIZONTAL_ALIGNMENT_LEFT, -1, 23, Color.WHITE)
+                draw_string(ThemeDB.fallback_font, rect.position + Vector2(16, 78), "$%.0f  •  Owned %d" % [price, park_upgrades[i]], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#ffb43a"))
+            draw_string(ThemeDB.fallback_font, Vector2(300, 325), "Tap the counter to serve. Buy upgrades below.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+        "frog":
+            for row in range(1, 8, 2):
+                draw_rect(Rect2(0, 500 - row * 58, W, 40), Color("#25364b"), true)
+            for item in entities:
+                if item.kind == "car":
+                    draw_rect(Rect2(item.pos.x - 30, item.pos.y - 17, 60, 34), Color("#ff6688"), true)
+            draw_circle(player_pos, 18, Color("#4dff88"))
+            draw_string(ThemeDB.fallback_font, Vector2(20, 535), "Tap ahead to hop. Reach the top without touching traffic.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+        "platform", "skyhop":
+            for item in entities:
+                if item.kind == "platform":
+                    draw_rect(Rect2(item.pos.x - 50, item.pos.y, 100, 14), Color("#4dff88"), true)
+            draw_circle(player_pos, 20, player_color)
+            draw_string(ThemeDB.fallback_font, Vector2(20, 535), "Move left and right. Land on platforms to keep climbing.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+        "cave":
+            var center_y := 290.0 + sin(world_clock * 1.3) * 95.0
+            draw_rect(Rect2(0, 0, W, center_y - 105.0), Color("#34305c"), true)
+            draw_rect(Rect2(0, center_y + 105.0, W, H - center_y - 105.0), Color("#34305c"), true)
+            draw_circle(player_pos, 17, player_color)
+            draw_string(ThemeDB.fallback_font, Vector2(20, 535), "Use up/down or drag to stay in the open tunnel.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+        "racer", "ski", "zombie", "invaders", "asteroids", "coins", "gflip", "lasers":
+            for item in entities:
+                var color := Color("#ff6688") if item.kind in ["hazard", "laser"] else Color("#ffdf35")
+                if item.kind == "coin":
+                    draw_circle(item.pos, 12, color)
+                elif game_id == "zombie":
+                    draw_circle(item.pos, 20, Color("#78d66b"))
+                    draw_circle(item.pos + Vector2(-6, -4), 3, Color("#211536"))
+                    draw_circle(item.pos + Vector2(6, -4), 3, Color("#211536"))
+                elif game_id == "invaders":
+                    draw_rect(Rect2(item.pos.x - 20, item.pos.y - 14, 40, 28), Color("#a78bfa"), true)
+                elif game_id == "asteroids":
+                    draw_circle(item.pos, 20, Color("#9aa7c7"))
+                    draw_circle(item.pos + Vector2(7, -6), 6, Color("#5e6680"))
+                else:
+                    draw_rect(Rect2(item.pos.x - 18, item.pos.y - 18, 36, 36), color, true)
+            if game_id == "lasers":
+                draw_line(Vector2(player_pos.x, 100), Vector2(player_pos.x, H - 80), Color("#ff6688"), 6.0)
+            draw_circle(player_pos, 21, player_color)
+            var help := "Drag left/right to dodge and collect items."
+            if game_id == "zombie": help = "Zombie Tag: dodge the cartoon zombies and survive."
+            elif game_id == "invaders": help = "Space Invaders: avoid the descending ships."
+            elif game_id == "asteroids": help = "Asteroid Drift: steer around drifting rocks."
+            elif game_id == "ski": help = "Ski Dash: steer around trees."
+            elif game_id == "racer": help = "Mini Racer: switch lanes to avoid traffic."
+            elif game_id == "coins": help = "Collect coins and avoid hazards."
+            elif game_id == "gflip": help = "Tap / Space to flip gravity and dodge."
+            elif game_id == "lasers": help = "Move away from the warning beams."
+            draw_string(ThemeDB.fallback_font, Vector2(20, 535), help, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+        "missile", "balloons", "aim", "duck", "wbomb", "beat":
+            for item in entities:
+                var color := Color("#ffb43a")
+                if item.kind == "decoy": color = Color("#64748b")
+                elif item.kind == "meteor": color = Color("#9aa7c7")
+                elif item.kind == "note": color = Color("#3df2ff")
+                elif item.kind == "duck": color = Color("#ffe45c")
+                elif item.kind == "balloon": color = Color("#ff6688")
+                draw_circle(item.pos, float(item.get("radius", 22.0)), color)
+            var help := "Tap the targets before they escape."
+            if game_id == "missile": help = "Meteor Shield: tap meteors before they reach the bottom."
+            elif game_id == "duck": help = "Duck Spotter: tap the flying ducks."
+            elif game_id == "wbomb": help = "Tap friendly shapes. Avoid the grey decoys."
+            elif game_id == "beat": help = "Tap when a note reaches the timing line."
+            elif game_id == "balloons": help = "Pop the rising balloons before they float away."
+            elif game_id == "aim": help = "Tap the targets before they fade."
+            draw_string(ThemeDB.fallback_font, Vector2(20, 535), help, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+        _:
+            draw_string(ThemeDB.fallback_font, Vector2(150, 270), "ARCADE CHALLENGE", HORIZONTAL_ALIGNMENT_LEFT, -1, 36, accent)
+
 func _draw() -> void:
     var area := Rect2(0, 86, size.x, size.y - 166)
     draw_rect(area, Color("#130d24"), true)
@@ -1566,9 +1722,7 @@ func _draw() -> void:
                 draw_string(ThemeDB.fallback_font, rect.position + Vector2(78, 62), str(number_tiles[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color.WHITE)
             draw_string(ThemeDB.fallback_font, Vector2(20, 530), "Find number %d" % next_number, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("#ffb43a"))
         _:
-            draw_string(ThemeDB.fallback_font, Vector2(140, 230), "THIS GAME IS IN THE PORTING QUEUE", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("#3df2ff"))
-            draw_string(ThemeDB.fallback_font, Vector2(145, 285), "The original game is catalogued; its Godot gameplay is being rebuilt.", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color("#f4eeff"))
-            draw_string(ThemeDB.fallback_font, Vector2(290, 360), "Prototype score: %d" % score, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("#ffb43a"))
+            _draw_extended()
     if state == "over":
         draw_rect(Rect2(180, 205, 540, 150), Color(0.02, 0.01, 0.08, 0.92), true)
         draw_string(ThemeDB.fallback_font, Vector2(250, 260), message, HORIZONTAL_ALIGNMENT_LEFT, 420, 34, Color("#ffb43a"))
