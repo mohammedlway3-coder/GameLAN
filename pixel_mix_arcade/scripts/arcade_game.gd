@@ -42,6 +42,7 @@ var mine_counts: Array[int] = []
 var connect_cells: Array[int] = []
 var tile_2048: Array[int] = []
 var game_over := false
+var swipe_start := Vector2.ZERO
 
 func _ready() -> void:
     rng.randomize()
@@ -302,20 +303,23 @@ func _input(event: InputEvent) -> void:
                 elif event.keycode == KEY_LEFT: _move_2048(Vector2i.LEFT)
                 elif event.keycode == KEY_RIGHT: _move_2048(Vector2i.RIGHT)
         queue_redraw()
-    elif event is InputEventScreenTouch and event.pressed:
-        _handle_tap(event.position)
+    elif event is InputEventScreenTouch:
+        if event.pressed:
+            swipe_start = event.position
+            _handle_tap(event.position)
     elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
         _handle_tap(event.position)
     elif event is InputEventScreenDrag:
         if game_id == "2048":
-            var delta_swipe := event.position - event.relative
-            if event.relative.length() > 35:
+            var swipe_delta := event.position - swipe_start
+            if swipe_delta.length() > 55:
                 var direction := Vector2i.ZERO
-                if absf(event.relative.x) > absf(event.relative.y):
-                    direction = Vector2i.RIGHT if event.relative.x > 0 else Vector2i.LEFT
+                if absf(swipe_delta.x) > absf(swipe_delta.y):
+                    direction = Vector2i.RIGHT if swipe_delta.x > 0 else Vector2i.LEFT
                 else:
-                    direction = Vector2i.DOWN if event.relative.y > 0 else Vector2i.UP
+                    direction = Vector2i.DOWN if swipe_delta.y > 0 else Vector2i.UP
                 _move_2048(direction)
+                swipe_start = event.position
         _handle_drag(event.position)
     elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
         _handle_drag(event.position)
