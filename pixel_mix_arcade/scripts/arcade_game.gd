@@ -474,9 +474,10 @@ func _new_question() -> void:
         var a := rng.randi_range(2, 20)
         var b := rng.randi_range(2, 20)
         question_text = "%d + %d = ?" % [a, b]
-        question_answer = a + b
-        question_options = [str(question_answer), str(question_answer + rng.randi_range(1, 5)), str(maxi(0, question_answer - rng.randi_range(1, 5))), str(question_answer + 9)]
+        var correct_value := a + b
+        question_options = [str(correct_value), str(correct_value + rng.randi_range(1, 5)), str(maxi(0, correct_value - rng.randi_range(1, 5))), str(correct_value + 9)]
         question_options.shuffle()
+        question_answer = question_options.find(str(correct_value))
     else:
         var prompts := ["Which planet is known as the Red Planet?", "How many sides does a hexagon have?", "Which animal is the largest mammal?", "What is the frozen form of water called?", "How many minutes are in one hour?"]
         var answers := ["Mars", "6", "Blue whale", "Ice", "60"]
@@ -681,7 +682,7 @@ func _step_falling_entities(delta: float) -> void:
         item.life = float(item.get("life", 5.0)) - delta
         entities[i] = item
         var radius := float(item.get("radius", 22.0))
-        if p.y > H + 35.0 or p.x > W + 45.0 or p.x < -45.0 or float(item.life) <= 0.0:
+        if p.y > H + 35.0 or (game_id == "balloons" and p.y < -35.0) or p.x > W + 45.0 or p.x < -45.0 or float(item.life) <= 0.0:
             if game_id == "missile" and item.kind == "meteor":
                 _finish("A meteor reached the shield!")
                 return
@@ -689,7 +690,7 @@ func _step_falling_entities(delta: float) -> void:
                 score = maxi(0, score - 1)
             entities.remove_at(i)
             continue
-        if game_id in ["zombie", "invaders", "asteroids", "racer", "ski", "coins", "gflip", "lasers"] and item.kind == "hazard":
+        if game_id in ["zombie", "invaders", "asteroids", "racer", "ski", "coins", "gflip", "lasers"] and item.kind in ["hazard", "laser"]:
             if p.distance_to(player_pos) < radius + 20.0:
                 if game_id == "coins":
                     _finish("You hit a hazard!")
@@ -1034,6 +1035,32 @@ func _input(event: InputEvent) -> void:
                 elif event.keycode == KEY_DOWN: _move_2048(Vector2i.DOWN)
                 elif event.keycode == KEY_LEFT: _move_2048(Vector2i.LEFT)
                 elif event.keycode == KEY_RIGHT: _move_2048(Vector2i.RIGHT)
+            "pacman":
+                if event.keycode == KEY_UP: pac_dir = Vector2i.UP
+                elif event.keycode == KEY_DOWN: pac_dir = Vector2i.DOWN
+                elif event.keycode == KEY_LEFT: pac_dir = Vector2i.LEFT
+                elif event.keycode == KEY_RIGHT: pac_dir = Vector2i.RIGHT
+            "racer", "ski", "zombie", "invaders", "asteroids", "coins", "gflip":
+                if event.keycode in [KEY_LEFT, KEY_A]: player_pos.x -= 55.0
+                elif event.keycode in [KEY_RIGHT, KEY_D]: player_pos.x += 55.0
+                if game_id == "gflip" and event.keycode in [KEY_SPACE, KEY_UP]: player_velocity.y = -420.0 if player_velocity.y >= 0.0 else 420.0
+            "platform", "skyhop":
+                if event.keycode in [KEY_LEFT, KEY_A]: player_pos.x -= 55.0
+                elif event.keycode in [KEY_RIGHT, KEY_D]: player_pos.x += 55.0
+            "frog":
+                if event.keycode == KEY_UP: player_pos.y -= 58.0
+                elif event.keycode == KEY_LEFT: player_pos.x -= 55.0
+                elif event.keycode == KEY_RIGHT: player_pos.x += 55.0
+            "cave":
+                if event.keycode == KEY_UP: player_pos.y -= 38.0
+                elif event.keycode == KEY_DOWN: player_pos.y += 38.0
+            "bounce":
+                if event.keycode in [KEY_LEFT, KEY_A]: paddle_x -= 55.0
+                elif event.keycode in [KEY_RIGHT, KEY_D]: paddle_x += 55.0
+            "lander":
+                if event.keycode in [KEY_SPACE, KEY_UP]:
+                    lander_speed = maxf(0.0, lander_speed - 260.0)
+                    lander_fuel = maxf(0.0, lander_fuel - 3.0)
         queue_redraw()
     elif event is InputEventScreenTouch:
         if event.pressed:
@@ -1066,6 +1093,12 @@ func _handle_drag(pos: Vector2) -> void:
         paddle_x = clampf(x, 65, W - 65)
     elif game_id in ["dodge", "fruit"]:
         catcher_x = clampf(x, 45.0, W - 45.0)
+    elif game_id in ["racer", "ski", "zombie", "invaders", "asteroids", "coins", "gflip", "platform", "skyhop"]:
+        player_pos.x = clampf(x, 35.0, W - 35.0)
+    elif game_id in ["cave", "lander"]:
+        player_pos.y = clampf(y, 100.0, H - 80.0)
+    elif game_id == "bounce":
+        paddle_x = clampf(x, 75.0, W - 75.0)
     queue_redraw()
 
 func _handle_tap(pos: Vector2) -> void:
@@ -1109,10 +1142,8 @@ func _handle_tap(pos: Vector2) -> void:
             _tap_memory(x, y)
         "numtap":
             _tap_number(x, y)
-        "aim", "balloons", "duck", "wbomb":
-            score += 1
-        "rps", "quiz", "hilo", "mathq", "power", "draw", "stroop", "slots":
-            score += 1
+        "pacman", "zombie", "invaders", "asteroids", "simon", "racer", "platform", "frog", "duck", "cave", "missile", "rps", "draw", "ski", "tycoon", "balloons", "aim", "stroop", "hilo", "gflip", "bounce", "coins", "mathq", "power", "beat", "skyhop", "slots", "gridmem", "lander", "lasers", "wbomb", "darts", "quiz":
+            _tap_extended(x, y)
         _:
             if game_id not in ["snake", "pong", "breakout"]:
                 score += 1
