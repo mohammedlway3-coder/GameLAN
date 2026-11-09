@@ -337,7 +337,7 @@ func _input(event: InputEvent) -> void:
         _handle_tap(event.position)
     elif event is InputEventScreenDrag:
         if game_id == "2048":
-            var swipe_delta := event.position - swipe_start
+            var swipe_delta: Vector2 = event.position - swipe_start
             if swipe_delta.length() > 55:
                 var direction := Vector2i.ZERO
                 if absf(swipe_delta.x) > absf(swipe_delta.y):
@@ -467,12 +467,12 @@ func _init_lights() -> void:
 func _toggle_light(idx: int) -> void:
     var x := idx % 5
     var y := int(idx / 5)
-    var offsets := [Vector2i.ZERO, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
-    for offset in offsets:
-        var nx := x + offset.x
-        var ny := y + offset.y
+    var offsets: Array[Vector2i] = [Vector2i.ZERO, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+    for offset: Vector2i in offsets:
+        var nx: int = x + offset.x
+        var ny: int = y + offset.y
         if nx >= 0 and nx < 5 and ny >= 0 and ny < 5:
-            var target := ny * 5 + nx
+            var target: int = ny * 5 + nx
             lights_cells[target] = 1 - lights_cells[target]
 
 func _tap_lights(x: float, y: float) -> void:
@@ -612,11 +612,12 @@ func _connect_won(player: int) -> bool:
         for col in range(7):
             var idx := row * 7 + col
             if connect_cells[idx] != player: continue
-            for dir in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i(1, 1), Vector2i(-1, 1)]:
+            var directions: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i(1, 1), Vector2i(-1, 1)]
+            for dir: Vector2i in directions:
                 var good := true
                 for step in range(1, 4):
-                    var nx := col + dir.x * step
-                    var ny := row + dir.y * step
+                    var nx: int = col + dir.x * step
+                    var ny: int = row + dir.y * step
                     if nx < 0 or nx >= 7 or ny < 0 or ny >= 6 or connect_cells[ny * 7 + nx] != player:
                         good = false
                         break
