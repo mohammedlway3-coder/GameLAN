@@ -16,10 +16,12 @@ var guest_hunger := 25.0
 var guest_thirst := 20.0
 var guest_tiredness := 15.0
 var guest_restroom_need := 10.0
+var park_cleanliness := 90.0
+var mission_claimed := false
 var guest_spawn_timer := 0.0
 var guest_income_timer := 0.0
 var entry_fee := 5.0
-var service_counts: Array[int] = [0, 0, 0, 0]
+var service_counts: Array[int] = [0, 0, 0, 0, 0]
 var guest_nodes: Array[Dictionary] = []
 var owned: Array[int] = [0, 0, 0, 0, 0, 0]
 var income_timer := 0.0
@@ -44,6 +46,8 @@ var level_label: Label
 var guest_stats_label: Label
 var fee_slider: HSlider
 var fee_label: Label
+var mission_label: Label
+var mission_button: Button
 var service_buttons: Array[Button] = []
 var service_labels: Array[Label] = []
 var camera_reset_button: Button
@@ -70,8 +74,10 @@ func _load_save() -> void:
         level = int(cfg.get_value(section, "level", 1))
         xp = float(cfg.get_value(section, "xp", 0.0))
         entry_fee = float(cfg.get_value(section, "entry_fee", 5.0))
-        var saved_services: Array = cfg.get_value(section, "services", [0, 0, 0, 0])
-        for i in range(mini(4, saved_services.size())):
+        mission_claimed = bool(cfg.get_value(section, "mission_claimed", false))
+        park_cleanliness = float(cfg.get_value(section, "cleanliness", 90.0))
+        var saved_services: Array = cfg.get_value(section, "services", [0, 0, 0, 0, 0])
+        for i in range(mini(5, saved_services.size())):
             service_counts[i] = int(saved_services[i])
         var saved: Array = cfg.get_value(section, "owned", [0,0,0,0,0,0])
         for i in range(mini(6, saved.size())):
@@ -86,6 +92,8 @@ func _save() -> void:
     cfg.set_value(world_id, "level", level)
     cfg.set_value(world_id, "xp", xp)
     cfg.set_value(world_id, "entry_fee", entry_fee)
+    cfg.set_value(world_id, "mission_claimed", mission_claimed)
+    cfg.set_value(world_id, "cleanliness", park_cleanliness)
     cfg.set_value(world_id, "services", service_counts)
     cfg.set_value(world_id, "owned", owned)
     cfg.save("user://pixel_mix_tycoons.cfg")
@@ -288,6 +296,12 @@ func _build_ui() -> void:
         fee_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         fee_slider.value_changed.connect(_set_entry_fee)
         fee_row.add_child(fee_slider)
+        mission_label = Label.new()
+        column.add_child(mission_label)
+        mission_button = Button.new()
+        mission_button.text = "PARK GOAL  •  Build 3 rides + a food stall"
+        mission_button.pressed.connect(_claim_park_mission)
+        column.add_child(mission_button)
 
     var upgrades_panel := PanelContainer.new()
     upgrades_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -318,8 +332,7 @@ func _build_ui() -> void:
         buy.pressed.connect(_buy.bind(i))
         row.add_child(buy)
     if world_id == "park3d":
-        var service_names := ["Food Stall", "Drink Stall", "Restroom", "Bench"]
-        for i in range(4):
+        for i in range(5):
             var service_row := HBoxContainer.new()
             upgrade_list.add_child(service_row)
             var service_label := Label.new()
@@ -346,6 +359,17 @@ func _add_xp(amount: float) -> void:
         xp -= _xp_needed()
         level += 1
     _refresh_ui()
+
+func _claim_park_mission() -> void:
+    if world_id != "park3d" or mission_claimed:
+        return
+    if _total_owned() >= 3 and service_counts[0] >= 1:
+        mission_claimed = true
+        cash += 500.0
+        lifetime += 500.0
+        _add_xp(50.0)
+        _refresh_ui()
+        _save()
 
 func _set_entry_fee(value: float) -> void:
     entry_fee = value
@@ -508,14 +532,22 @@ func _refresh_ui() -> void:
     if not is_instance_valid(cash_label):
         return
     cash_label.text = "%s%s    •    Rebirths: %d" % [world_data.get("currency", "$"), _format(cash), rebirths]
-    income_label.text = "Income: %s%.1f / sec    •    Lifetime earned: %s" % [world_data.get("currency", "$"), _income_per_second(), _format(lifetime)]
+    income_label.text = "Level %d  •  Income: %s%.1f / sec    •    Lifetime earned: %s" % [level, world_data.get("currency", "$"), _income_per_second(), _format(lifetime)]
     rebirth_button.text = "REBIRTH (need %s%s)" % [world_data.get("currency", "$"), _format(2000.0 * pow(5.0, rebirths))]
     rebirth_button.disabled = lifetime < 2000.0 * pow(5.0, rebirths)
     if world_id == "park3d" and is_instance_valid(level_label):
         level_label.text = "PARK LEVEL %d  •  XP %.0f / %.0f" % [level, xp, _xp_needed()]
         park_stats_label.text = "Rating: %.1f / 5  •  Visitors: %d  •  Entry: $%.1f" % [_park_rating(), visitors, entry_fee]
-        guest_stats_label.text = "Happiness %.0f%%  •  Needs H/T/R/T: %.0f/%.0f/%.0f/%.0f" % [guest_happiness, guest_hunger, guest_thirst, guest_restroom_need, guest_tiredness]
+        guest_stats_label.text = "Happy %.0f%%  •  Needs H/T/R/T %.0f/%.0f/%.0f/%.0f  •  Clean %.0f%%" % [guest_happiness, guest_hunger, guest_thirst, guest_restroom_need, guest_tiredness, park_cleanliness]
         fee_label.text = "ENTRY FEE $%.1f" % entry_fee
+        if mission_claimed:
+            mission_label.text = "Park goal completed! +$500 and +50 XP"
+            mission_button.text = "GOAL COMPLETE"
+            mission_button.disabled = true
+        else:
+            mission_label.text = "Goal: own 3 attractions and 1 food stall for $500 + 50 XP"
+            mission_button.text = "CLAIM PARK GOAL"
+            mission_button.disabled = not (_total_owned() >= 3 and service_counts[0] >= 1)
     for i in range(mini(6, upgrade_labels.size())):
         upgrade_labels[i].text = "%s  •  Owned: %d" % [world_data.buildings[i], owned[i]]
         upgrade_buttons[i].text = "BUY  %s%s" % [world_data.get("currency", "$"), _format(_cost(i))]
@@ -523,15 +555,15 @@ func _refresh_ui() -> void:
         if level < [1, 2, 3, 4, 6, 8][i]:
             upgrade_buttons[i].text = "UNLOCK AT LV %d" % [1, 2, 3, 4, 6, 8][i]
     if world_id == "park3d":
-        for i in range(4):
-            service_labels[i].text = "%s  •  Owned: %d" % [["Food Stall", "Drink Stall", "Restroom", "Bench"][i], service_counts[i]]
+        for i in range(5):
+            service_labels[i].text = "%s  •  Owned: %d" % [["Food Stall", "Drink Stall", "Restroom", "Bench", "Trash Can"][i], service_counts[i]]
             service_buttons[i].text = "BUY $%s" % _format(_service_cost(i))
             service_buttons[i].disabled = cash < _service_cost(i)
 
 func _park_rating() -> float:
     var rides := _total_owned()
-    var services := service_counts[0] + service_counts[1] + service_counts[2] + service_counts[3]
-    var raw := float(rides) * 0.42 + float(services) * 0.22 + guest_happiness * 0.012
+    var services := service_counts[0] + service_counts[1] + service_counts[2] + service_counts[3] + service_counts[4]
+    var raw := float(rides) * 0.42 + float(services) * 0.22 + guest_happiness * 0.012 + park_cleanliness * 0.01
     return clampf(raw, 0.5, 5.0)
 
 func _rebuild_guest_visuals() -> void:
@@ -563,7 +595,8 @@ func _spawn_guest() -> void:
 
 func _step_guests(delta: float) -> void:
     guest_spawn_timer += delta
-    var desired := mini(28, 2 + int(_park_rating() * 4.0) + _total_owned() * 2 + service_counts[0] + service_counts[1])
+    var fee_penalty := int(entry_fee / 5.0) if world_id == "park3d" else 0
+    var desired := mini(28, maxi(1, 2 + int(_park_rating() * 4.0) + _total_owned() * 2 + service_counts[0] + service_counts[1] - fee_penalty))
     if guest_spawn_timer >= maxf(0.7, 4.0 - _park_rating() * 0.5) and guest_nodes.size() < desired:
         guest_spawn_timer = 0.0
         _spawn_guest()
@@ -591,17 +624,21 @@ func _step_guests(delta: float) -> void:
             cash += income
             lifetime += income
             _add_xp(3.0)
-            guest_hunger = maxf(0.0, guest_hunger - (18.0 if service_counts[0] > 0 else 3.0))
-            guest_thirst = maxf(0.0, guest_thirst - (20.0 if service_counts[1] > 0 else 3.5))
-            guest_restroom_need = maxf(0.0, guest_restroom_need - (22.0 if service_counts[2] > 0 else 3.0))
-            guest_tiredness = maxf(0.0, guest_tiredness - (18.0 if service_counts[3] > 0 else 2.5))
-            var need_score := (guest_hunger + guest_thirst + guest_restroom_need + guest_tiredness) / 4.0
-            var price_penalty := maxf(0.0, entry_fee - 10.0) * 0.18
-            guest_happiness = clampf(guest_happiness + 0.8 - need_score * 0.018 - price_penalty * 0.1, 15.0, 100.0)
-            guest_hunger = minf(100.0, guest_hunger + 2.0)
-            guest_thirst = minf(100.0, guest_thirst + 2.5)
-            guest_restroom_need = minf(100.0, guest_restroom_need + 1.8)
-            guest_tiredness = minf(100.0, guest_tiredness + 1.5)
+            if world_id == "park3d":
+                guest_hunger = maxf(0.0, guest_hunger - (18.0 if service_counts[0] > 0 else 3.0))
+                guest_thirst = maxf(0.0, guest_thirst - (20.0 if service_counts[1] > 0 else 3.5))
+                guest_restroom_need = maxf(0.0, guest_restroom_need - (22.0 if service_counts[2] > 0 else 3.0))
+                guest_tiredness = maxf(0.0, guest_tiredness - (18.0 if service_counts[3] > 0 else 2.5))
+                park_cleanliness = clampf(park_cleanliness + (4.0 if service_counts[4] > 0 else -2.5), 0.0, 100.0)
+                var need_score := (guest_hunger + guest_thirst + guest_restroom_need + guest_tiredness) / 4.0
+                var price_penalty := maxf(0.0, entry_fee - 10.0) * 0.18
+                guest_happiness = clampf(guest_happiness + 0.8 - need_score * 0.018 - price_penalty * 0.1 + (park_cleanliness - 50.0) * 0.004, 15.0, 100.0)
+                guest_hunger = minf(100.0, guest_hunger + 2.0)
+                guest_thirst = minf(100.0, guest_thirst + 2.5)
+                guest_restroom_need = minf(100.0, guest_restroom_need + 1.8)
+                guest_tiredness = minf(100.0, guest_tiredness + 1.5)
+            else:
+                guest_happiness = clampf(guest_happiness + 0.2, 60.0, 100.0)
             _refresh_ui()
         guest_nodes[i] = item
     visitors = guest_nodes.size()
