@@ -49,7 +49,7 @@ The project uses Godot's Compatibility renderer, but an Android export preset, p
 
 1. Refine all 51 minigames for closer rule accuracy, stronger visuals, sound, balancing, and touch controls.
 2. Expand the five 3D worlds with more distinctive buildings, build placement, animations, and world-specific progression.
-3. Add and validate the JSON mod/theme loading workflow.
+3. Expand JSON mod support with minigame rule modifiers, mod export/share tools, and richer custom-world options.
 4. Add game-specific LAN synchronization and lobby/ready controls.
 5. Run Godot editor validation and two-device LAN tests, then configure Android APK export.
 
@@ -68,3 +68,23 @@ The project uses Godot's Compatibility renderer, but an Android export preset, p
 The five 3D worlds now share a visitor-and-income progression layer. Visitors circulate around the world, spend money, and contribute XP. Purchases increase passive income and unlock higher-tier upgrades as the player's level rises.
 
 Theme Park Tycoon 3D has a deeper management loop inspired by the broad design ideas in Theme Park Tycoon 2: park entry pricing, visitor happiness and needs, service buildings (food, drink, restrooms, benches, and trash cans), park cleanliness/rating, and a claimable early park goal. This is an original implementation with simplified systems, not a copy of TPT2.
+
+
+## Community JSON mods
+
+GameLAN now has a data-only JSON mod loader.
+
+- Built-in mod files are discovered from `res://mods/`.
+- Imported community mods are copied into `user://mods/` and loaded on the next scan.
+- Use **IMPORT JSON MOD** on the home screen to import a `.json` file, and **VIEW MODS** to see loaded packs and validation errors.
+- Custom tycoon packs load as playable 3D worlds and render their six building recipes from JSON.
+- Minigame packs add community challenge cards that launch the referenced built-in minigame. At this stage, the pack's challenge settings are descriptive metadata; they do not yet alter the underlying game's rules.
+- Theme packs populate the home-page theme selector. The selected theme is saved locally.
+
+### Mod safety and limits
+
+Mods are intentionally open and editable, but the loader accepts **JSON data only**. It never executes GDScript, expressions, or embedded code. Files larger than 128 KB, malformed JSON, unsupported mod types, unknown minigame IDs, invalid colors, and invalid tycoon recipes are rejected. The current tycoon format supports six buildings with box (`b`), sphere (`s`), cylinder (`c`), and capsule (`k`) parts.
+
+To share a mod, share its `.json` file. Another player can import it from the home screen. Mod files are not uploaded automatically; sharing is up to the creator.
+
+See `mods/README.md` for the authoring format and examples.
