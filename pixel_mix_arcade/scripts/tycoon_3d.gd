@@ -230,7 +230,7 @@ func _buy(index: int) -> void:
         return
     cash -= price
     owned[index] += 1
-    var group := scene_root.get_node_or_null("Building_%d" % index)
+    var group := scene_root.get_node_or_null("Building_%d" % index) as Node3D
     if group:
         group.scale = Vector3.ONE * (1.0 + minf(0.6, owned[index] * 0.05))
     _refresh_ui()
