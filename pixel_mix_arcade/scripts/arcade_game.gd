@@ -36,6 +36,11 @@ var memory_wait := 0.0
 var tap_count := 0
 var next_number := 1
 var number_tiles: Array[int] = []
+var mine_cells: Array[bool] = []
+var mine_revealed: Array[bool] = []
+var mine_counts: Array[int] = []
+var connect_cells: Array[int] = []
+var tile_2048: Array[int] = []
 var game_over := false
 
 func _ready() -> void:
@@ -134,6 +139,19 @@ func _reset_game() -> void:
     for i in range(1, 17):
         number_tiles.append(i)
     number_tiles.shuffle()
+    mine_cells.clear()
+    mine_revealed.clear()
+    mine_counts.clear()
+    connect_cells.clear()
+    tile_2048.clear()
+    if game_id == "mines":
+        _init_mines()
+    elif game_id == "connect":
+        for i in range(42): connect_cells.append(0)
+    elif game_id == "2048":
+        for i in range(16): tile_2048.append(0)
+        _spawn_2048()
+        _spawn_2048()
     queue_redraw()
 
 func _set_pipe_pair(index: int, x: float) -> void:
@@ -180,6 +198,8 @@ func _process(delta: float) -> void:
             if elapsed >= 10.0:
                 _finish("Time!")
         "numtap":
+            pass
+        "2048":
             pass
         _:
             pass
@@ -276,12 +296,26 @@ func _input(event: InputEvent) -> void:
                 elif event.keycode in [KEY_RIGHT, KEY_D]: paddle_x += 45
             "flappy":
                 if event.keycode in [KEY_SPACE, KEY_UP]: flappy_v = -270
+            "2048":
+                if event.keycode == KEY_UP: _move_2048(Vector2i.UP)
+                elif event.keycode == KEY_DOWN: _move_2048(Vector2i.DOWN)
+                elif event.keycode == KEY_LEFT: _move_2048(Vector2i.LEFT)
+                elif event.keycode == KEY_RIGHT: _move_2048(Vector2i.RIGHT)
         queue_redraw()
     elif event is InputEventScreenTouch and event.pressed:
         _handle_tap(event.position)
     elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
         _handle_tap(event.position)
     elif event is InputEventScreenDrag:
+        if game_id == "2048":
+            var delta_swipe := event.position - event.relative
+            if event.relative.length() > 35:
+                var direction := Vector2i.ZERO
+                if absf(event.relative.x) > absf(event.relative.y):
+                    direction = Vector2i.RIGHT if event.relative.x > 0 else Vector2i.LEFT
+                else:
+                    direction = Vector2i.DOWN if event.relative.y > 0 else Vector2i.UP
+                _move_2048(direction)
         _handle_drag(event.position)
     elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
         _handle_drag(event.position)
@@ -309,6 +343,12 @@ func _handle_tap(pos: Vector2) -> void:
             score = tap_count
         "ttt":
             _tap_ttt(x, y)
+        "mines":
+            _tap_mines(x, y)
+        "connect":
+            _tap_connect(x, y)
+        "2048":
+            pass
         "memory":
             _tap_memory(x, y)
         "numtap":
@@ -382,6 +422,149 @@ func _tap_number(x: float, y: float) -> void:
         score += 5
         if next_number > 16: _finish("Perfect sequence!")
 
+func _init_mines() -> void:
+    for i in range(100):
+        mine_cells.append(false)
+        mine_revealed.append(false)
+        mine_counts.append(0)
+    var placed := 0
+    while placed < 12:
+        var idx := rng.randi_range(0, 99)
+        if not mine_cells[idx]:
+            mine_cells[idx] = true
+            placed += 1
+    for y in range(10):
+        for x in range(10):
+            var count := 0
+            for dy in range(-1, 2):
+                for dx in range(-1, 2):
+                    var nx := x + dx
+                    var ny := y + dy
+                    if nx >= 0 and nx < 10 and ny >= 0 and ny < 10 and mine_cells[ny * 10 + nx]:
+                        count += 1
+            mine_counts[y * 10 + x] = count
+
+func _tap_mines(x: float, y: float) -> void:
+    var col := int(floor((x - 20.0) / 86.0))
+    var row := int(floor((y - 85.0) / 42.0))
+    if col < 0 or col >= 10 or row < 0 or row >= 10: return
+    var idx := row * 10 + col
+    if mine_revealed[idx]: return
+    mine_revealed[idx] = true
+    if mine_cells[idx]:
+        _finish("Mine found! Score %d" % score)
+        return
+    score += 5
+    var safe_count := 0
+    for i in range(100):
+        if mine_revealed[i] and not mine_cells[i]: safe_count += 1
+    if safe_count >= 88: _finish("Board cleared!")
+
+func _tap_connect(x: float, y: float) -> void:
+    if y < 100 or y > 540: return
+    var col := int(clampf(floor((x - 48.0) / 115.0), 0, 6))
+    if not _drop_connect(col, 1): return
+    if _connect_won(1):
+        score += 100
+        _finish("You connected four!")
+        return
+    var choices: Array[int] = []
+    for c in range(7):
+        if connect_cells[c] == 0: choices.append(c)
+    if choices.is_empty():
+        _finish("Draw!")
+        return
+    var cpu_col := choices[rng.randi_range(0, choices.size() - 1)]
+    _drop_connect(cpu_col, 2)
+    if _connect_won(2): _finish("CPU connected four!")
+    elif not _has_connect_moves(): _finish("Draw!")
+
+func _drop_connect(col: int, player: int) -> bool:
+    for row in range(5, -1, -1):
+        var idx := row * 7 + col
+        if connect_cells[idx] == 0:
+            connect_cells[idx] = player
+            return true
+    return false
+
+func _has_connect_moves() -> bool:
+    for col in range(7):
+        if connect_cells[col] == 0: return true
+    return false
+
+func _connect_won(player: int) -> bool:
+    for row in range(6):
+        for col in range(7):
+            var idx := row * 7 + col
+            if connect_cells[idx] != player: continue
+            for dir in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i(1, 1), Vector2i(-1, 1)]:
+                var good := true
+                for step in range(1, 4):
+                    var nx := col + dir.x * step
+                    var ny := row + dir.y * step
+                    if nx < 0 or nx >= 7 or ny < 0 or ny >= 6 or connect_cells[ny * 7 + nx] != player:
+                        good = false
+                        break
+                if good: return true
+    return false
+
+func _spawn_2048() -> void:
+    var empty: Array[int] = []
+    for i in range(16):
+        if tile_2048[i] == 0: empty.append(i)
+    if empty.is_empty(): return
+    var idx: int = empty[rng.randi_range(0, empty.size() - 1)]
+    tile_2048[idx] = 4 if rng.randf() < 0.1 else 2
+
+func _move_2048(direction: Vector2i) -> void:
+    if game_id != "2048" or state != "playing": return
+    var before := tile_2048.duplicate()
+    for line in range(4):
+        var values: Array[int] = []
+        for offset in range(4):
+            var x := offset
+            var y := line
+            if direction == Vector2i.RIGHT: x = 3 - offset
+            elif direction == Vector2i.UP: x = line; y = offset
+            elif direction == Vector2i.DOWN: x = line; y = 3 - offset
+            else: x = offset
+            var v: int = tile_2048[y * 4 + x]
+            if v > 0: values.append(v)
+        var merged: Array[int] = []
+        var i := 0
+        while i < values.size():
+            if i + 1 < values.size() and values[i] == values[i + 1]:
+                merged.append(values[i] * 2)
+                score += values[i] * 2
+                i += 2
+            else:
+                merged.append(values[i])
+                i += 1
+        while merged.size() < 4: merged.append(0)
+        for offset in range(4):
+            var tx := offset
+            var ty := line
+            if direction == Vector2i.RIGHT: tx = 3 - offset
+            elif direction == Vector2i.UP: tx = line; ty = offset
+            elif direction == Vector2i.DOWN: tx = line; ty = 3 - offset
+            tile_2048[ty * 4 + tx] = merged[offset]
+    if before != tile_2048:
+        _spawn_2048()
+        if tile_2048.has(2048):
+            _finish("2048 reached!")
+        elif _no_2048_moves():
+            _finish("No moves left!")
+    queue_redraw()
+
+func _no_2048_moves() -> bool:
+    for y in range(4):
+        for x in range(4):
+            var v: int = tile_2048[y * 4 + x]
+            if v == 0: return false
+            if x < 3 and tile_2048[y * 4 + x + 1] == v: return false
+            if y < 3 and tile_2048[(y + 1) * 4 + x] == v: return false
+    return true
+
 func _draw() -> void:
     var area := Rect2(0, 86, size.x, size.y - 166)
     draw_rect(area, Color("#130d24"), true)
@@ -430,6 +613,36 @@ func _draw() -> void:
             draw_string(ThemeDB.fallback_font, Vector2(220, 260), "TAP AS FAST AS YOU CAN", HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color("#3df2ff"))
             draw_string(ThemeDB.fallback_font, Vector2(380, 340), str(tap_count), HORIZONTAL_ALIGNMENT_LEFT, -1, 72, Color("#ffb43a"))
             draw_string(ThemeDB.fallback_font, Vector2(390, 410), "%.1f sec" % maxf(0, 10 - elapsed), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
+        "mines":
+            for i in range(100):
+                var cell_rect := Rect2((i % 10) * 86 + 20, (i / 10) * 42 + 85, 78, 36)
+                if mine_revealed[i]:
+                    draw_rect(cell_rect, Color("#25364b"), true)
+                    if mine_cells[i]:
+                        draw_string(ThemeDB.fallback_font, cell_rect.position + Vector2(29, 27), "✹", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("#ff6688"))
+                    elif mine_counts[i] > 0:
+                        draw_string(ThemeDB.fallback_font, cell_rect.position + Vector2(33, 27), str(mine_counts[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("#3df2ff"))
+                else:
+                    draw_rect(cell_rect, Color("#4a1a6b"), true)
+                    draw_rect(cell_rect, Color("#8a65b5"), false, 1)
+            draw_string(ThemeDB.fallback_font, Vector2(20, 530), "Tap tiles to reveal. Avoid the hidden mines.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+        "connect":
+            for row in range(6):
+                for col in range(7):
+                    draw_circle(Vector2(105 + col * 115, 145 + row * 65), 25, Color("#101020"))
+                    var token: int = connect_cells[row * 7 + col]
+                    if token == 1: draw_circle(Vector2(105 + col * 115, 145 + row * 65), 21, Color("#ffb43a"))
+                    elif token == 2: draw_circle(Vector2(105 + col * 115, 145 + row * 65), 21, Color("#ff2e88"))
+            draw_string(ThemeDB.fallback_font, Vector2(300, 535), "Tap a column. Four in a row wins.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+        "2048":
+            for i in range(16):
+                var value: int = tile_2048[i]
+                var tile_rect := Rect2((i % 4) * 205 + 40, (i / 4) * 105 + 95, 190, 92)
+                var tile_color := Color("#35204d") if value == 0 else Color("#3b5bd6") if value < 16 else Color("#e0473a") if value < 128 else Color("#ffb43a")
+                draw_rect(tile_rect, tile_color, true)
+                if value > 0:
+                    draw_string(ThemeDB.fallback_font, tile_rect.position + Vector2(0, 60), str(value), HORIZONTAL_ALIGNMENT_CENTER, 190, 36, Color.WHITE)
+            draw_string(ThemeDB.fallback_font, Vector2(20, 535), "Swipe or use arrow keys to combine tiles.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
         "numtap":
             for i in range(16):
                 var rect := Rect2((i % 4) * 220 + 8, (i / 4) * 105 + 100, 204, 92)
