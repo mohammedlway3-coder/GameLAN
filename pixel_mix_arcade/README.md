@@ -8,7 +8,7 @@ This is the beginning of the native Godot 4 / GDScript conversion of the uploade
 - Arcade home screen with the age-appropriate minigame catalogue found in the HTML source.
 - Five 3D world/tycoon entries from the HTML source: Pizza Empire, Farm Simulator, Space Miner, Theme Park, and Robot Factory.
 - LAN host/join networking foundation using ENet over UDP port 7777.
-- Initial playable GDScript ports: Snake, Pong, Breakout, Flappy Flyer, Tic-Tac-Toe, Memory Match, Tap Rush, Number Sprint, Minesweeper, Connect Four, and 2048.
+- Initial playable GDScript ports: Snake, Pong, Breakout, Flappy Flyer, Tic-Tac-Toe, Memory Match, Tap Rush, Number Sprint, Minesweeper, Connect Four, 2048, Lights Out, Slide Puzzle, and Tower Stack.
 - A reusable 3D tycoon framework with procedural 3D scene, upgrades, income, saving, and rebirth progression.
 - Local high-score saving for supported arcade games.
 
