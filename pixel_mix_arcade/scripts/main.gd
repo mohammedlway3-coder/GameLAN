@@ -233,6 +233,10 @@ func _style_theme_tree(node: Node, panel_color: Color, accent: Color, secondary:
         panel.set_border_width_all(1)
         panel.set_corner_radius_all(8)
         node.add_theme_stylebox_override("panel", panel)
+    elif node is Label and node != home_title and node != home_tagline and node != status_label:
+        node.add_theme_color_override("font_color", secondary)
+    elif node is LineEdit:
+        node.add_theme_color_override("font_color", text_color)
     for child in node.get_children():
         _style_theme_tree(child, panel_color, accent, secondary, text_color)
 
