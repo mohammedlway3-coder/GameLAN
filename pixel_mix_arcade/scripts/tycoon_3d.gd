@@ -326,6 +326,10 @@ func _orbit_camera(movement: Vector2) -> void:
     camera_rig.rotation.x = clampf(camera_rig.rotation.x - movement.y * 0.005, deg_to_rad(-35.0), deg_to_rad(12.0))
 
 func _process(delta: float) -> void:
+    if is_instance_valid(world_view) and size.x > 1.0 and size.y > 1.0:
+        var target_size := Vector2i(maxi(1, roundi(size.x * 1.25)), maxi(1, roundi(size.y * 1.25)))
+        if world_view.size != target_size:
+            world_view.size = target_size
     income_timer += delta
     if income_timer >= 1.0:
         var step := income_timer
