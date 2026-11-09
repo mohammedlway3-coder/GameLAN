@@ -818,6 +818,8 @@ func _tap_extended(x: float, y: float) -> void:
             elif x < W / 2.0: player_pos.x -= 55.0
             else: player_pos.x += 55.0
             player_pos.x = clampf(player_pos.x, 45.0, W - 45.0)
+        "gflip":
+            player_velocity.y = -420.0 if player_velocity.y >= 0.0 else 420.0
         "lander":
             lander_speed = maxf(0.0, lander_speed - 260.0)
             lander_fuel = maxf(0.0, lander_fuel - 3.0)
@@ -1069,6 +1071,12 @@ func _input(event: InputEvent) -> void:
     elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
         _handle_tap(event.position)
     elif event is InputEventScreenDrag:
+        if game_id == "pacman":
+            var pac_swipe: Vector2 = event.position - swipe_start
+            if pac_swipe.length() > 35.0:
+                if absf(pac_swipe.x) > absf(pac_swipe.y): pac_dir = Vector2i.RIGHT if pac_swipe.x > 0 else Vector2i.LEFT
+                else: pac_dir = Vector2i.DOWN if pac_swipe.y > 0 else Vector2i.UP
+                swipe_start = event.position
         if game_id == "2048":
             var swipe_delta: Vector2 = event.position - swipe_start
             if swipe_delta.length() > 55:
@@ -1453,7 +1461,7 @@ func _draw_extended() -> void:
         "simon", "gridmem", "slots":
             var cols := 2 if game_id == "simon" else 3
             var cell_w := 250.0 if cols == 3 else 360.0
-            var cell_h := 115.0
+            var cell_h := 350.0 / float(cols)
             var start_x := (W - cell_w * cols) * 0.5
             for i in range(cols * cols):
                 var rect := Rect2(start_x + float(i % cols) * cell_w + 5.0, 130.0 + float(i / cols) * cell_h, cell_w - 10.0, cell_h - 10.0)
