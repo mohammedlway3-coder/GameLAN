@@ -2,6 +2,15 @@
 
 Last updated: 2026-11-09
 
+## Latest bug-fix pass
+
+- [x] Add on-screen Snake direction buttons for touch tablets
+- [x] Correct Snake wall/self collisions, tail-cell movement, and food placement
+- [x] Improve Pong and Breakout ball collision handling
+- [x] Correct Flappy Flyer pipe movement and collision exit handling
+- [x] Add 3D camera framing, drag orbit, zoom controls, and aspect-ratio-aware viewport sizing
+- [ ] Run Godot parser/editor validation and test on the target Android tablet
+
 ## Latest batch
 
 Minesweeper, Connect Four, 2048, Lights Out, Slide Puzzle, and Tower Stack now have dedicated gameplay logic, touch input, scoring, and end conditions in GDScript. 2048 supports swipe and keyboard controls.
