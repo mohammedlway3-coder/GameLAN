@@ -4,7 +4,6 @@ const FIELD := Vector2(1100, 620)
 const PADDLE_W := 18.0
 const PADDLE_H := 110.0
 const BALL_R := 12.0
-const SPEED := 420.0
 
 var ball := FIELD / 2.0
 var velocity := Vector2(300, 180)
@@ -13,7 +12,7 @@ var scores := {1: 0, 2: 0}
 var local_target_y := FIELD.y / 2.0
 var last_send := 0.0
 var accumulator := 0.0
-var status_text := "Drag on your side of the screen or use W/S and Up/Down."
+var status_text := "Drag to move your paddle. Keyboard: W/S or Up/Down."
 
 func _ready() -> void:
     get_viewport().size_changed.connect(queue_redraw)
@@ -23,9 +22,8 @@ func _process(delta: float) -> void:
     var screen_size := get_viewport_rect().size
     var scale_factor := min(screen_size.x / FIELD.x, screen_size.y / FIELD.y)
     var offset := (screen_size - FIELD * scale_factor) / 2.0
-    var pointer := get_viewport().get_mouse_position()
     if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-        var local := (pointer - offset) / scale_factor
+        var local := (get_viewport().get_mouse_position() - offset) / scale_factor
         local_target_y = clampf(local.y, PADDLE_H / 2.0, FIELD.y - PADDLE_H / 2.0)
 
     var direction := Input.get_axis("ui_up", "ui_down")
@@ -37,7 +35,9 @@ func _process(delta: float) -> void:
         local_target_y = clampf(local_target_y + direction * 520.0 * delta, PADDLE_H / 2.0, FIELD.y - PADDLE_H / 2.0)
 
     last_send += delta
-    if last_send >= 1.0 / 30.0 and multiplayer.multiplayer_peer != null:
+    if multiplayer.is_server():
+        paddle_y[1] = local_target_y
+    elif multiplayer.multiplayer_peer != null and last_send >= 1.0 / 30.0:
         last_send = 0.0
         _send_paddle.rpc_id(1, local_target_y)
 
@@ -62,12 +62,11 @@ func _send_paddle(y: float) -> void:
     if not multiplayer.is_server():
         return
     var sender := multiplayer.get_remote_sender_id()
-    var slot := 2 if sender != 1 else 1
-    paddle_y[slot] = clampf(y, PADDLE_H / 2.0, FIELD.y - PADDLE_H / 2.0)
+    paddle_y[2] = clampf(y, PADDLE_H / 2.0, FIELD.y - PADDLE_H / 2.0)
 
 func _server_step(delta: float) -> void:
     if multiplayer.get_peers().size() == 0:
-        paddle_y[1] = move_toward(paddle_y[1], ball.y, 300.0 * delta)
+        paddle_y[2] = move_toward(paddle_y[2], ball.y, 300.0 * delta)
     ball += velocity * delta
     if ball.y < BALL_R or ball.y > FIELD.y - BALL_R:
         velocity.y *= -1.0
