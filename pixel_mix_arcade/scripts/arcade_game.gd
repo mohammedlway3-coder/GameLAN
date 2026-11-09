@@ -51,6 +51,16 @@ var stack_blocks: Array[Rect2] = []
 var stack_x := 0.0
 var stack_width := 300.0
 var stack_dir := 1.0
+var falling_items: Array[Vector2] = []
+var spawn_timer := 0.0
+var catcher_x := 450.0
+var missed_items := 0
+var runner_y := 460.0
+var runner_velocity := 0.0
+var obstacle_x := 980.0
+var mole_index := 0
+var mole_timer := 0.0
+var mole_hits := 0
 
 func _ready() -> void:
     rng.randomize()
@@ -139,6 +149,16 @@ func _reset_game() -> void:
     elapsed = 0.0
     snake_accum = 0.0
     swipe_start = Vector2.ZERO
+    falling_items.clear()
+    spawn_timer = 0.0
+    catcher_x = W / 2.0
+    missed_items = 0
+    runner_y = 460.0
+    runner_velocity = 0.0
+    obstacle_x = 980.0
+    mole_index = rng.randi_range(0, 8)
+    mole_timer = 0.0
+    mole_hits = 0
     state = "playing"
     game_over = false
     message = ""
@@ -267,9 +287,67 @@ func _process(delta: float) -> void:
             if stack_x + stack_width > W:
                 stack_x = W - stack_width
                 stack_dir = -1
+        "dodge":
+            _step_dodge(delta)
+        "fruit":
+            _step_fruit(delta)
+        "dino":
+            _step_dino(delta)
+        "whack":
+            mole_timer += delta
+            if mole_timer >= 0.72:
+                mole_timer = 0.0
+                mole_index = rng.randi_range(0, 8)
+            if elapsed >= 30.0:
+                _finish("Time! You hit %d moles." % mole_hits)
         _:
             pass
     queue_redraw()
+
+func _step_dodge(delta: float) -> void:
+    spawn_timer += delta
+    if spawn_timer >= 0.62:
+        spawn_timer = 0.0
+        falling_items.append(Vector2(rng.randf_range(35.0, W - 35.0), 80.0))
+    for i in range(falling_items.size() - 1, -1, -1):
+        falling_items[i].y += 250.0 * delta
+        if falling_items[i].y > H + 20.0:
+            falling_items.remove_at(i)
+            score += 1
+        elif falling_items[i].distance_to(Vector2(catcher_x, 475.0)) < 34.0:
+            _finish("Caught by a rain drop!")
+            return
+
+func _step_fruit(delta: float) -> void:
+    spawn_timer += delta
+    if spawn_timer >= 0.85:
+        spawn_timer = 0.0
+        falling_items.append(Vector2(rng.randf_range(40.0, W - 40.0), 75.0))
+    for i in range(falling_items.size() - 1, -1, -1):
+        falling_items[i].y += 205.0 * delta
+        if falling_items[i].y >= 465.0 and absf(falling_items[i].x - catcher_x) < 62.0:
+            falling_items.remove_at(i)
+            score += 10
+        elif falling_items[i].y > H:
+            falling_items.remove_at(i)
+            missed_items += 1
+            if missed_items >= 5:
+                _finish("Too many fruits missed!")
+
+func _step_dino(delta: float) -> void:
+    runner_velocity += 1050.0 * delta
+    runner_y += runner_velocity * delta
+    if runner_y > 460.0:
+        runner_y = 460.0
+        runner_velocity = 0.0
+    obstacle_x -= 300.0 * delta
+    if obstacle_x < -45.0:
+        obstacle_x = W + rng.randf_range(120.0, 300.0)
+        score += 1
+    var player_box := Rect2(115.0, runner_y - 48.0, 48.0, 48.0)
+    var obstacle_box := Rect2(obstacle_x, 420.0, 32.0, 48.0)
+    if player_box.intersects(obstacle_box):
+        _finish("Run ended! Score: %d" % score)
 
 func _step_snake(delta: float) -> void:
     snake_accum += delta
@@ -416,6 +494,8 @@ func _input(event: InputEvent) -> void:
                 elif event.keycode in [KEY_RIGHT, KEY_D]: paddle_x += 45
             "flappy":
                 if event.keycode in [KEY_SPACE, KEY_UP]: flappy_v = -270
+            "dino":
+                if event.keycode in [KEY_SPACE, KEY_UP] and runner_y >= 459.0: runner_velocity = -520.0
             "2048":
                 if event.keycode == KEY_UP: _move_2048(Vector2i.UP)
                 elif event.keycode == KEY_DOWN: _move_2048(Vector2i.DOWN)
@@ -451,6 +531,8 @@ func _handle_drag(pos: Vector2) -> void:
         paddle_y = clampf(y, 145, H - 25)
     elif game_id == "breakout":
         paddle_x = clampf(x, 65, W - 65)
+    elif game_id in ["dodge", "fruit"]:
+        catcher_x = clampf(x, 45.0, W - 45.0)
     queue_redraw()
 
 func _handle_tap(pos: Vector2) -> void:
@@ -461,6 +543,16 @@ func _handle_tap(pos: Vector2) -> void:
     match game_id:
         "flappy":
             flappy_v = -270
+        "dino":
+            if runner_y >= 459.0: runner_velocity = -520.0
+        "whack":
+            var col := int(clampf(floor(x / 300.0), 0, 2))
+            var row := int(clampf(floor((y - 110.0) / 130.0), 0, 2))
+            if row * 3 + col == mole_index:
+                mole_hits += 1
+                score += 10
+                mole_index = rng.randi_range(0, 8)
+                mole_timer = 0.0
         "taprush":
             tap_count += 1
             score = tap_count
@@ -875,6 +967,32 @@ func _draw() -> void:
                 if value > 0:
                     draw_string(ThemeDB.fallback_font, tile_rect.position + Vector2(0, 60), str(value), HORIZONTAL_ALIGNMENT_CENTER, 190, 36, Color.WHITE)
             draw_string(ThemeDB.fallback_font, Vector2(20, 535), "Swipe or use arrow keys to combine tiles.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+        "dodge":
+            draw_rect(Rect2(catcher_x - 25.0, 450.0, 50.0, 42.0), Color("#3df2ff"), true)
+            for drop in falling_items:
+                draw_circle(drop, 13.0, Color("#7dd3fc"))
+            draw_string(ThemeDB.fallback_font, Vector2(20, 535), "Drag left and right to avoid the falling rain.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+        "fruit":
+            draw_rect(Rect2(catcher_x - 48.0, 465.0, 96.0, 22.0), Color("#ffb43a"), true)
+            for fruit_item in falling_items:
+                draw_circle(fruit_item, 16.0, Color("#ff2e88"))
+                draw_line(fruit_item + Vector2(-8, -12), fruit_item + Vector2(1, -20), Color("#4dff88"), 4.0)
+            draw_string(ThemeDB.fallback_font, Vector2(20, 535), "Drag the basket. Misses: %d / 5" % missed_items, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+        "dino":
+            draw_line(Vector2(0, 468), Vector2(W, 468), Color("#a99cc8"), 3.0)
+            draw_rect(Rect2(115.0, runner_y - 48.0, 48.0, 48.0), Color("#4dff88"), true)
+            draw_rect(Rect2(obstacle_x, 420.0, 32.0, 48.0), Color("#ff2e88"), true)
+            draw_string(ThemeDB.fallback_font, Vector2(20, 535), "Tap or press Space to jump over the blocks.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+        "whack":
+            for i in range(9):
+                var mole_rect := Rect2((i % 3) * 300 + 35, int(i / 3) * 130 + 105, 230, 100)
+                draw_rect(mole_rect, Color("#5a382b"), true)
+                draw_rect(mole_rect, Color("#a9784c"), false, 3.0)
+                if i == mole_index:
+                    draw_circle(mole_rect.position + Vector2(115, 52), 32.0, Color("#d7a66b"))
+                    draw_circle(mole_rect.position + Vector2(104, 44), 5.0, Color("#211536"))
+                    draw_circle(mole_rect.position + Vector2(126, 44), 5.0, Color("#211536"))
+            draw_string(ThemeDB.fallback_font, Vector2(20, 535), "Tap the mole! Hits: %d  •  30 seconds" % mole_hits, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
         "numtap":
             for i in range(16):
                 var rect := Rect2((i % 4) * 220 + 8, (i / 4) * 105 + 100, 204, 92)
