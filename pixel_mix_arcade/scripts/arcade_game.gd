@@ -400,7 +400,7 @@ func _init_extended_game() -> void:
     elif game_id in ["balloons", "aim", "duck", "wbomb", "missile", "lasers", "beat"]:
         _spawn_extended_entity()
     elif game_id in ["racer", "ski", "zombie", "invaders", "asteroids", "coins", "gflip", "cave"]:
-        player_pos = Vector2(W / 2.0, H - 80.0)
+        player_pos = Vector2(W / 2.0, 290.0 if game_id == "cave" else H - 80.0)
     elif game_id in ["platform", "skyhop"]:
         player_pos = Vector2(W / 2.0, 430.0)
         for i in range(7):
@@ -1102,6 +1102,7 @@ func _handle_drag(pos: Vector2) -> void:
     var area_y := maxf(1, size.y - 95)
     var x := pos.x / maxf(1, size.x) * W
     var y := pos.y / maxf(1, area_y) * H
+    var extended_y := (pos.y - 86.0) / maxf(1, area_y) * H
     if game_id == "pong":
         paddle_y = clampf(y, 145, H - 25)
     elif game_id == "breakout":
@@ -1111,7 +1112,7 @@ func _handle_drag(pos: Vector2) -> void:
     elif game_id in ["racer", "ski", "zombie", "invaders", "asteroids", "coins", "gflip", "platform", "skyhop"]:
         player_pos.x = clampf(x, 35.0, W - 35.0)
     elif game_id in ["cave", "lander"]:
-        player_pos.y = clampf(y, 100.0, H - 80.0)
+        player_pos.y = clampf(extended_y, 100.0, H - 80.0)
     elif game_id == "bounce":
         paddle_x = clampf(x, 75.0, W - 75.0)
     queue_redraw()
@@ -1121,6 +1122,7 @@ func _handle_tap(pos: Vector2) -> void:
         return
     var x := pos.x / maxf(1, size.x) * W
     var y := pos.y / maxf(1, size.y - 95) * H
+    var extended_y := (pos.y - 86.0) / maxf(1, size.y - 95) * H
     match game_id:
         "flappy":
             flappy_v = -270
@@ -1158,7 +1160,7 @@ func _handle_tap(pos: Vector2) -> void:
         "numtap":
             _tap_number(x, y)
         "pacman", "zombie", "invaders", "asteroids", "simon", "racer", "platform", "frog", "duck", "cave", "missile", "rps", "draw", "ski", "tycoon", "balloons", "aim", "stroop", "hilo", "gflip", "bounce", "coins", "mathq", "power", "beat", "skyhop", "slots", "gridmem", "lander", "lasers", "wbomb", "darts", "quiz":
-            _tap_extended(x, y)
+            _tap_extended(x, extended_y)
         _:
             if game_id not in ["snake", "pong", "breakout"]:
                 score += 1
