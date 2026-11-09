@@ -8,12 +8,14 @@ Last updated: 2026-11-09
 - [x] Correct Snake wall/self collisions, tail-cell movement, and food placement
 - [x] Improve Pong and Breakout ball collision handling
 - [x] Correct Flappy Flyer pipe movement and collision exit handling
-- [x] Add 3D camera framing, drag orbit, zoom controls, and aspect-ratio-aware viewport sizing
+- [x] Add 3D camera framing, one-finger orbit, two-finger pinch zoom, and aspect-ratio-aware viewport sizing
+- [x] Refresh tycoon owned counts, upgrade prices, affordability, income and rebirth labels dynamically
+- [x] Port first playable versions of Dodge Rain, Fruit Catcher, Dino Runner and Whack-a-Mole
 - [ ] Run Godot parser/editor validation and test on the target Android tablet
 
 ## Latest batch
 
-Minesweeper, Connect Four, 2048, Lights Out, Slide Puzzle, and Tower Stack now have dedicated gameplay logic, touch input, scoring, and end conditions in GDScript. 2048 supports swipe and keyboard controls.
+Minesweeper, Connect Four, 2048, Lights Out, Slide Puzzle, Tower Stack, Dodge Rain, Fruit Catcher, Dino Runner, and Whack-a-Mole now have dedicated gameplay logic, touch input, scoring, and end conditions in GDScript. 2048 supports swipe and keyboard controls.
 
 ## Source inventory
 
