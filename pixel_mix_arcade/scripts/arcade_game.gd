@@ -659,7 +659,7 @@ func _step_extended(delta: float) -> void:
                 else:
                     _finish("Landing was too rough!")
         "rps":
-            if question_round >= 10:
+            if score >= 5 or tap_count >= 5 or question_round >= 10:
                 _finish("Match complete! You won %d rounds." % score)
         "tycoon":
             park_income = float(park_upgrades[0]) * 0.7 + float(park_upgrades[1]) * 2.5 + float(park_upgrades[2]) * 7.0
@@ -737,13 +737,15 @@ func _tap_extended(x: float, y: float) -> void:
             var option_index := clampi(int((y - 160.0) / 85.0), 0, 3)
             if option_index == question_answer:
                 score += 10
-                _new_question()
+                if (game_id == "mathq" and question_round >= 8) or (game_id == "quiz" and question_round >= 5):
+                    _finish("Challenge complete! Score: %d" % score)
+                else:
+                    _new_question()
             else:
                 _finish("Not quite! Final score: %d" % score)
         "stroop":
             var option := clampi(int(x / (W / 4.0)), 0, 3)
             var colors := [Color.RED, Color.BLUE, Color.GREEN, Color.YELLOW]
-            var displayed_color := colors[target_color]
             var word_color := ["RED", "BLUE", "GREEN", "YELLOW"].find(question_text)
             if option == target_color and word_color != target_color:
                 score += 10
@@ -792,7 +794,8 @@ func _tap_extended(x: float, y: float) -> void:
         "missile", "balloons", "aim", "duck", "wbomb":
             for i in range(entities.size() - 1, -1, -1):
                 var item: Dictionary = entities[i]
-                if Vector2(item.pos).distance_to(Vector2(x, y)) <= float(item.get("radius", 24.0)) + 12.0:
+                var target_pos: Vector2 = item.get("pos", Vector2.ZERO)
+                if target_pos.distance_to(Vector2(x, y)) <= float(item.get("radius", 24.0)) + 12.0:
                     if item.kind == "decoy":
                         score = maxi(0, score - 5)
                     else:
@@ -804,7 +807,8 @@ func _tap_extended(x: float, y: float) -> void:
             var best_distance := 9999.0
             for i in range(entities.size()):
                 if entities[i].kind == "note":
-                    var distance := absf(entities[i].pos.y - (H - 85.0))
+                    var note_pos: Vector2 = entities[i].get("pos", Vector2.ZERO)
+                    var distance := absf(note_pos.y - (H - 85.0))
                     if distance < best_distance:
                         best_distance = distance
                         best_index = i
@@ -827,7 +831,8 @@ func _tap_extended(x: float, y: float) -> void:
         "tycoon":
             if y > 340.0:
                 var upgrade := clampi(int(x / 300.0), 0, 2)
-                var price := [20.0, 120.0, 650.0][upgrade] * pow(1.8, park_upgrades[upgrade])
+                var prices: Array[float] = [20.0, 120.0, 650.0]
+            var price: float = prices[upgrade] * pow(1.8, park_upgrades[upgrade])
                 if park_cash >= price:
                     park_cash -= price
                     park_upgrades[upgrade] += 1
@@ -1465,7 +1470,9 @@ func _draw_extended() -> void:
             var start_x := (W - cell_w * cols) * 0.5
             for i in range(cols * cols):
                 var rect := Rect2(start_x + float(i % cols) * cell_w + 5.0, 130.0 + float(i / cols) * cell_h, cell_w - 10.0, cell_h - 10.0)
-                var lit := not sequence_input and i == sequence[sequence_show_index] if sequence_show_index >= 0 and sequence_show_index < sequence.size() else false
+                var lit := false
+                if not sequence_input and sequence_show_index >= 0 and sequence_show_index < sequence.size():
+                    lit = i == sequence[sequence_show_index]
                 var colors := [Color("#ff6688"), Color("#3df2ff"), Color("#ffb43a"), Color("#4dff88"), Color("#a78bfa"), Color("#f472b6"), Color("#60a5fa"), Color("#facc15"), Color("#fb923c")]
                 draw_rect(rect, colors[i] if lit else colors[i].darkened(0.55), true)
                 draw_rect(rect, Color("#f4eeff"), false, 2.0)
@@ -1498,6 +1505,7 @@ func _draw_extended() -> void:
                 draw_rect(rect, [Color("#ffb43a"), Color("#3df2ff"), Color("#ff2e88")][i], true)
                 draw_string(ThemeDB.fallback_font, rect.position + Vector2(38, 82), choices[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("#211536"))
             draw_string(ThemeDB.fallback_font, Vector2(270, 435), "You: %d  •  CPU: %d" % [score, tap_count], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
+            draw_string(ThemeDB.fallback_font, Vector2(300, 490), message, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#ffb43a"))
         "draw":
             var label := "WAIT FOR THE SIGNAL..."
             if draw_go:
@@ -1520,8 +1528,9 @@ func _draw_extended() -> void:
             draw_string(ThemeDB.fallback_font, Vector2(300, 160), "PIZZA BUSINESS", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color("#ffb43a"))
             draw_string(ThemeDB.fallback_font, Vector2(300, 220), "$%.1f" % park_cash, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color.WHITE)
             draw_string(ThemeDB.fallback_font, Vector2(300, 275), "$%.1f / sec" % park_income, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, accent)
+            var prices: Array[float] = [20.0, 120.0, 650.0]
             for i in range(3):
-                var price := [20.0, 120.0, 650.0][i] * pow(1.8, park_upgrades[i])
+                var price: float = prices[i] * pow(1.8, park_upgrades[i])
                 var rect := Rect2(25 + i * 295, 370, 270, 115)
                 draw_rect(rect, Color("#35204d"), true)
                 draw_string(ThemeDB.fallback_font, rect.position + Vector2(16, 38), ["OVEN", "DELIVERY", "FACTORY"][i], HORIZONTAL_ALIGNMENT_LEFT, -1, 23, Color.WHITE)
