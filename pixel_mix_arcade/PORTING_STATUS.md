@@ -1,0 +1,30 @@
+# Pixel Mix Arcade — porting checklist
+
+Last updated: 2026-11-09
+
+## Source inventory
+
+The uploaded HTML source identifies a catalogue of arcade minigames and five 3D worlds. This Godot project keeps the age-appropriate catalogue and omits the source's adults-only card pack.
+
+## Implemented in this first commit series
+
+- [x] Godot 4 project shell and main scene
+- [x] Arcade menu and game catalogue
+- [x] Five original 3D world entries
+- [x] ENet LAN host/join session manager
+- [x] Initial GDScript gameplay ports: Snake, Pong, Breakout, Flappy Flyer, Tic-Tac-Toe, Memory Match, Tap Rush, Number Sprint
+- [x] Native 3D tycoon framework with procedural structures, upgrades, passive income, saving and rebirth
+- [x] Local high-score saving
+- [x] Zoo Tycoon data pack copied into the project as a source mod asset
+
+## Not complete yet
+
+- [ ] Port the remaining minigames' original rules and visuals
+- [ ] Rebuild all five 3D worlds' unique building models, player movement, animations, camera controls and source-specific progression
+- [ ] Load and validate JSON mod packs in Godot
+- [ ] Connect each game to game-specific LAN state synchronization
+- [ ] Add LAN lobby roster/ready UI and per-game multiplayer rules
+- [ ] Run Godot editor validation and two-device testing
+- [ ] Configure Android export preset, app icon, package ID and signing
+
+The game catalogue intentionally distinguishes between entries that are implemented and entries still in the porting queue. Do not treat the whole collection as converted until the checklist above is complete.
