@@ -8,6 +8,15 @@ var world_data: Dictionary = {}
 var cash := 0.0
 var lifetime := 0.0
 var rebirths := 0
+var level := 1
+var xp := 0.0
+var visitors := 0
+var guest_happiness := 75.0
+var guest_spawn_timer := 0.0
+var guest_income_timer := 0.0
+var entry_fee := 5.0
+var service_counts: Array[int] = [0, 0, 0, 0]
+var guest_nodes: Array[Dictionary] = []
 var owned: Array[int] = [0, 0, 0, 0, 0, 0]
 var income_timer := 0.0
 var world_view: SubViewport
@@ -26,6 +35,14 @@ var income_label: Label
 var upgrade_list: VBoxContainer
 var tap_button: Button
 var rebirth_button: Button
+var park_stats_label: Label
+var level_label: Label
+var guest_stats_label: Label
+var fee_slider: HSlider
+var fee_label: Label
+var service_buttons: Array[Button] = []
+var service_labels: Array[Label] = []
+var camera_reset_button: Button
 
 func _ready() -> void:
     for data in Catalog.WORLDS_3D:
@@ -46,6 +63,12 @@ func _load_save() -> void:
         cash = float(cfg.get_value(section, "cash", 0.0))
         lifetime = float(cfg.get_value(section, "lifetime", 0.0))
         rebirths = int(cfg.get_value(section, "rebirths", 0))
+        level = int(cfg.get_value(section, "level", 1))
+        xp = float(cfg.get_value(section, "xp", 0.0))
+        entry_fee = float(cfg.get_value(section, "entry_fee", 5.0))
+        var saved_services: Array = cfg.get_value(section, "services", [0, 0, 0, 0])
+        for i in range(mini(4, saved_services.size())):
+            service_counts[i] = int(saved_services[i])
         var saved: Array = cfg.get_value(section, "owned", [0,0,0,0,0,0])
         for i in range(mini(6, saved.size())):
             owned[i] = int(saved[i])
@@ -56,6 +79,10 @@ func _save() -> void:
     cfg.set_value(world_id, "cash", cash)
     cfg.set_value(world_id, "lifetime", lifetime)
     cfg.set_value(world_id, "rebirths", rebirths)
+    cfg.set_value(world_id, "level", level)
+    cfg.set_value(world_id, "xp", xp)
+    cfg.set_value(world_id, "entry_fee", entry_fee)
+    cfg.set_value(world_id, "services", service_counts)
     cfg.set_value(world_id, "owned", owned)
     cfg.save("user://pixel_mix_tycoons.cfg")
 
@@ -106,7 +133,7 @@ func _build_view() -> void:
 
     var ground := MeshInstance3D.new()
     var ground_mesh := PlaneMesh.new()
-    ground_mesh.size = Vector2(28, 28)
+    ground_mesh.size = Vector2(44, 44)
     ground.mesh = ground_mesh
     var ground_mat := StandardMaterial3D.new()
     ground_mat.albedo_color = Color("#314b48") if world_id == "farm3d" else Color("#28243d")
@@ -127,6 +154,19 @@ func _build_view() -> void:
     core.position = Vector3(0, 1.25, 0)
     scene_root.add_child(core)
 
+    var path_ring := MeshInstance3D.new()
+    var path_mesh := TorusMesh.new()
+    path_mesh.inner_radius = 5.8
+    path_mesh.outer_radius = 6.5
+    path_mesh.rings = 8
+    path_mesh.ring_segments = 48
+    path_ring.mesh = path_mesh
+    path_ring.position.y = 0.08
+    var path_mat := StandardMaterial3D.new()
+    path_mat.albedo_color = Color("#d4c9ae")
+    path_ring.material_override = path_mat
+    scene_root.add_child(path_ring)
+
     for i in range(6):
         var marker := MeshInstance3D.new()
         var marker_mesh := CylinderMesh.new()
@@ -141,6 +181,7 @@ func _build_view() -> void:
         marker.position = Vector3(cos(angle) * 5.0, 0.2, sin(angle) * 5.0)
         scene_root.add_child(marker)
         _add_building(i, marker.position + Vector3(0, 0.5, 0))
+    _rebuild_guest_visuals()
 
 func _add_building(index: int, at: Vector3) -> void:
     var group := Node3D.new()
@@ -149,7 +190,27 @@ func _add_building(index: int, at: Vector3) -> void:
     var mesh_instance := MeshInstance3D.new()
     var box := BoxMesh.new()
     box.size = Vector3(1.2 + index * 0.15, 1.0 + index * 0.35, 1.2 + index * 0.15)
-    mesh_instance.mesh = box
+    if world_id == "park3d":
+        if index == 0:
+            var ride := CylinderMesh.new()
+            ride.top_radius = 0.18
+            ride.bottom_radius = 0.18
+            ride.height = 3.0
+            mesh_instance.mesh = ride
+        elif index == 1:
+            var wheel := TorusMesh.new()
+            wheel.inner_radius = 0.85
+            wheel.outer_radius = 1.0
+            mesh_instance.mesh = wheel
+            mesh_instance.rotation.x = deg_to_rad(90.0)
+        elif index == 2:
+            var coaster := BoxMesh.new()
+            coaster.size = Vector3(2.4, 0.25, 1.0)
+            mesh_instance.mesh = coaster
+        else:
+            mesh_instance.mesh = box
+    else:
+        mesh_instance.mesh = box
     var mat := StandardMaterial3D.new()
     mat.albedo_color = world_data.get("color", Color("#3df2ff")).lerp(Color("#f4eeff"), float(index) * 0.08)
     mat.metallic = 0.15
@@ -200,6 +261,29 @@ func _build_ui() -> void:
     rebirth_button.text = "REBIRTH"
     rebirth_button.pressed.connect(_rebirth)
     buttons.add_child(rebirth_button)
+    camera_reset_button = Button.new()
+    camera_reset_button.text = "RESET VIEW"
+    camera_reset_button.pressed.connect(_reset_camera)
+    buttons.add_child(camera_reset_button)
+    if world_id == "park3d":
+        level_label = Label.new()
+        column.add_child(level_label)
+        park_stats_label = Label.new()
+        column.add_child(park_stats_label)
+        guest_stats_label = Label.new()
+        column.add_child(guest_stats_label)
+        var fee_row := HBoxContainer.new()
+        column.add_child(fee_row)
+        fee_label = Label.new()
+        fee_row.add_child(fee_label)
+        fee_slider = HSlider.new()
+        fee_slider.min_value = 0.0
+        fee_slider.max_value = 20.0
+        fee_slider.step = 0.5
+        fee_slider.value = entry_fee
+        fee_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        fee_slider.value_changed.connect(_set_entry_fee)
+        fee_row.add_child(fee_slider)
 
     var upgrades_panel := PanelContainer.new()
     upgrades_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -229,9 +313,50 @@ func _build_ui() -> void:
         upgrade_buttons.append(buy)
         buy.pressed.connect(_buy.bind(i))
         row.add_child(buy)
+    if world_id == "park3d":
+        var service_names := ["Food Stall", "Drink Stall", "Restroom", "Bench"]
+        for i in range(4):
+            var service_row := HBoxContainer.new()
+            upgrade_list.add_child(service_row)
+            var service_label := Label.new()
+            service_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+            service_labels.append(service_label)
+            service_row.add_child(service_label)
+            var service_buy := Button.new()
+            service_buy.pressed.connect(_buy_service.bind(i))
+            service_buttons.append(service_buy)
+            service_row.add_child(service_buy)
 
 func _cost(index: int) -> float:
-    return 25.0 * pow(1.65, owned[index]) * pow(2.0, rebirths)
+    return 35.0 * pow(1.72, owned[index]) * pow(1.85, rebirths)
+
+func _service_cost(index: int) -> float:
+    return [120.0, 145.0, 180.0, 75.0][index] * pow(1.9, service_counts[index])
+
+func _xp_needed() -> float:
+    return 80.0 * pow(float(level), 1.42)
+
+func _add_xp(amount: float) -> void:
+    xp += amount
+    while xp >= _xp_needed():
+        xp -= _xp_needed()
+        level += 1
+    _refresh_ui()
+
+func _set_entry_fee(value: float) -> void:
+    entry_fee = value
+    _refresh_ui()
+    _save()
+
+func _buy_service(index: int) -> void:
+    var price := _service_cost(index)
+    if cash < price:
+        return
+    cash -= price
+    service_counts[index] += 1
+    _add_xp(12.0)
+    _refresh_ui()
+    _save()
 
 func _total_owned() -> int:
     var total := 0
@@ -249,6 +374,7 @@ func _tap_income() -> void:
     var amount := (1.0 + _total_owned() * 0.2) * pow(2.0, rebirths)
     cash += amount
     lifetime += amount
+    _add_xp(1.0)
     _refresh_ui()
     _save()
 
@@ -258,6 +384,7 @@ func _buy(index: int) -> void:
         return
     cash -= price
     owned[index] += 1
+    _add_xp(18.0 + index * 4.0)
     var group := scene_root.get_node_or_null("Building_%d" % index) as Node3D
     if group:
         group.scale = Vector3.ONE * (1.0 + minf(0.6, owned[index] * 0.05))
@@ -269,6 +396,8 @@ func _rebirth() -> void:
     if lifetime < threshold:
         return
     rebirths += 1
+    level = 1
+    xp = 0.0
     cash = 0
     lifetime = 0
     owned = [0, 0, 0, 0, 0, 0]
@@ -280,14 +409,19 @@ func _rebirth() -> void:
     _save()
 
 func _change_zoom(amount: float) -> void:
-    camera_distance = clampf(camera_distance + amount, 12.0, 38.0)
+    camera_distance = clampf(camera_distance + amount, 8.0, 52.0)
     _apply_camera()
 
 func _apply_camera() -> void:
     if not is_instance_valid(world_camera):
         return
-    world_camera.position = Vector3(0.0, camera_distance * 0.42, camera_distance)
+    world_camera.position = Vector3(0.0, camera_distance * 0.48, camera_distance)
     world_camera.look_at(camera_rig.global_position, Vector3.UP)
+
+func _reset_camera() -> void:
+    camera_rig.rotation = Vector3(deg_to_rad(-28.0), deg_to_rad(35.0), 0.0)
+    camera_distance = 24.0
+    _apply_camera()
 
 func _is_world_area(position: Vector2) -> bool:
     return position.y > 185.0 and position.y < size.y - 205.0
@@ -352,6 +486,7 @@ func _process(delta: float) -> void:
         var target_size := Vector2i(maxi(1, roundi(size.x * 1.25)), maxi(1, roundi(size.y * 1.25)))
         if world_view.size != target_size:
             world_view.size = target_size
+    _step_guests(delta)
     income_timer += delta
     if income_timer >= 1.0:
         var step := income_timer
@@ -360,6 +495,7 @@ func _process(delta: float) -> void:
         cash += gain
         lifetime += gain
         _refresh_ui()
+        _save()
 
 func _refresh_ui() -> void:
     if not is_instance_valid(cash_label):
@@ -368,10 +504,90 @@ func _refresh_ui() -> void:
     income_label.text = "Income: %s%.1f / sec    •    Lifetime earned: %s" % [world_data.get("currency", "$"), _income_per_second(), _format(lifetime)]
     rebirth_button.text = "REBIRTH (need %s%s)" % [world_data.get("currency", "$"), _format(2000.0 * pow(5.0, rebirths))]
     rebirth_button.disabled = lifetime < 2000.0 * pow(5.0, rebirths)
+    if world_id == "park3d" and is_instance_valid(level_label):
+        level_label.text = "PARK LEVEL %d  •  XP %.0f / %.0f" % [level, xp, _xp_needed()]
+        park_stats_label.text = "Rating: %.1f / 5  •  Visitors: %d  •  Entry: $%.1f" % [_park_rating(), visitors, entry_fee]
+        guest_stats_label.text = "Guest happiness: %.0f%%  •  Services F/D/R/B: %d/%d/%d/%d" % [guest_happiness, service_counts[0], service_counts[1], service_counts[2], service_counts[3]]
+        fee_label.text = "ENTRY FEE $%.1f" % entry_fee
     for i in range(mini(6, upgrade_labels.size())):
         upgrade_labels[i].text = "%s  •  Owned: %d" % [world_data.buildings[i], owned[i]]
         upgrade_buttons[i].text = "BUY  %s%s" % [world_data.get("currency", "$"), _format(_cost(i))]
-        upgrade_buttons[i].disabled = cash < _cost(i)
+        upgrade_buttons[i].disabled = cash < _cost(i) or level < [1, 2, 3, 4, 6, 8][i]
+        if level < [1, 2, 3, 4, 6, 8][i]:
+            upgrade_buttons[i].text = "UNLOCK AT LV %d" % [1, 2, 3, 4, 6, 8][i]
+    if world_id == "park3d":
+        for i in range(4):
+            service_labels[i].text = ["Food Stall", "Drink Stall", "Restroom", "Bench"][i] + "  •  Owned: %d" % service_counts[i]
+            service_buttons[i].text = "BUY $%s" % _format(_service_cost(i))
+            service_buttons[i].disabled = cash < _service_cost(i)
+
+func _park_rating() -> float:
+    var rides := _total_owned()
+    var services := service_counts[0] + service_counts[1] + service_counts[2] + service_counts[3]
+    var raw := float(rides) * 0.42 + float(services) * 0.22 + guest_happiness * 0.012
+    return clampf(raw / 2.0, 0.5, 5.0)
+
+func _rebuild_guest_visuals() -> void:
+    if not is_instance_valid(scene_root):
+        return
+    for item in guest_nodes:
+        var node: Node3D = item.get("node")
+        if is_instance_valid(node):
+            node.queue_free()
+    guest_nodes.clear()
+    visitors = 0
+
+func _spawn_guest() -> void:
+    if not is_instance_valid(scene_root) or guest_nodes.size() >= 28:
+        return
+    var guest := MeshInstance3D.new()
+    var body := CapsuleMesh.new()
+    body.radius = 0.22
+    body.height = 0.85
+    guest.mesh = body
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = [Color("#ffb43a"), Color("#3df2ff"), Color("#ff2e88"), Color("#8cff75")][randi() % 4]
+    guest.material_override = mat
+    scene_root.add_child(guest)
+    var angle := randf() * TAU
+    guest.position = Vector3(cos(angle) * 6.2, 0.5, sin(angle) * 6.2)
+    guest_nodes.append({"node": guest, "angle": angle, "time": 0.0, "spent": false})
+    visitors = guest_nodes.size()
+
+func _step_guests(delta: float) -> void:
+    guest_spawn_timer += delta
+    var desired := mini(28, 2 + int(_park_rating() * 4.0) + _total_owned() * 2 + service_counts[0] + service_counts[1])
+    if guest_spawn_timer >= maxf(0.7, 4.0 - _park_rating() * 0.5) and guest_nodes.size() < desired:
+        guest_spawn_timer = 0.0
+        _spawn_guest()
+    for i in range(guest_nodes.size() - 1, -1, -1):
+        var item: Dictionary = guest_nodes[i]
+        var node: Node3D = item.get("node")
+        if not is_instance_valid(node):
+            guest_nodes.remove_at(i)
+            continue
+        var angle: float = float(item.get("angle", 0.0)) + delta * 0.28
+        item["angle"] = angle
+        item["time"] = float(item.get("time", 0.0)) + delta
+        node.position = Vector3(cos(angle) * 6.2, 0.5, sin(angle) * 6.2)
+        node.rotation.y = -angle
+        if float(item["time"]) >= 8.0:
+            item["time"] = 0.0
+            var income := entry_fee + float(_total_owned()) * 1.5 + float(service_counts[0] + service_counts[1]) * 0.8
+            if world_id != "park3d":
+                income = 2.0 + float(_total_owned()) * 1.2
+            cash += income
+            lifetime += income
+            _add_xp(3.0)
+            if service_counts[0] + service_counts[1] + service_counts[2] > 0:
+                guest_happiness = minf(100.0, guest_happiness + 1.2)
+            else:
+                guest_happiness = maxf(25.0, guest_happiness - 0.3)
+            if float(item.get("spent", false)) == 0.0:
+                item["spent"] = true
+            _refresh_ui()
+        guest_nodes[i] = item
+    visitors = guest_nodes.size()
 
 func _format(value: float) -> String:
     if value >= 1000000:
