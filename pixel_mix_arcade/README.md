@@ -45,22 +45,22 @@ The original adults-only card pack is intentionally omitted. It is not included 
 
 The project uses Godot's Compatibility renderer, but an Android export preset, package ID, app icon, signing configuration, and export-template/SDK setup have not yet been added. Those are a later packaging step.
 
-## Next porting work
+## Remaining development work
 
-1. Complete Maze Chomp, Zombie Shooter, Space Invaders, Asteroids, Dino Runner, and the remaining puzzle/action games.
-2. Port the remaining 2D games in the original catalogue.
-3. Rebuild the five original 3D worlds' individual building models, player controls, UI, progression and animations.
-4. Port data-only mod packs and themes, with validation.
-5. Add and test game-specific LAN synchronization for every supported multiplayer mode.
-6. Run Godot editor validation and two-device LAN tests, then configure Android APK export.
+1. Refine all 51 minigames for closer rule accuracy, stronger visuals, sound, balancing, and touch controls.
+2. Expand the five 3D worlds with more distinctive buildings, build placement, animations, and world-specific progression.
+3. Add and validate the JSON mod/theme loading workflow.
+4. Add game-specific LAN synchronization and lobby/ready controls.
+5. Run Godot editor validation and two-device LAN tests, then configure Android APK export.
 
 
 ## Latest 3D and arcade update
 
-- 3D worlds now use one-finger drag to orbit and two-finger pinch to zoom; mouse drag and wheel remain available on desktop.
-- Tycoon upgrade rows refresh their owned counts and prices, purchase buttons update affordability, and rebirth requirements refresh as cash/lifetime earnings change.
-- Four additional minigames now have dedicated first-pass gameplay: Dodge Rain, Fruit Catcher, Dino Runner, and Whack-a-Mole.
-- These additions are source-level changes; run the project in Godot on the target tablet to validate touch behavior and runtime parsing.
+- All 51 minigame entries now have first-pass gameplay rules, controls, scoring, and end conditions or progression loops.
+- All five 3D worlds share one-finger orbit, two-finger pinch zoom, a reset-camera control, and mouse equivalents.
+- Tycoon prices, owned counts, affordability, levels, XP, visitor counts, and passive income refresh as the economy changes.
+- The 3D worlds have themed procedural details and visible moving visitors. Theme Park Tycoon 3D adds guest services, needs, happiness, cleanliness, park rating, entry pricing, and a starter mission.
+- These are committed source changes; Godot parser/runtime and tablet testing are still required.
 
 
 ## Incremental tycoon update
