@@ -93,6 +93,34 @@ func _build_controls() -> void:
     restart.pressed.connect(_reset_game)
     top.add_child(restart)
 
+    # Large on-screen direction controls for tablets and touch devices.
+    if game_id == "snake":
+        var dpad := HBoxContainer.new()
+        dpad.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+        dpad.offset_left = 8
+        dpad.offset_top = -66
+        dpad.offset_right = -8
+        dpad.offset_bottom = -8
+        dpad.alignment = BoxContainer.ALIGNMENT_CENTER
+        dpad.add_theme_constant_override("separation", 10)
+        add_child(dpad)
+        for item in [
+            {"text": "←", "dir": Vector2i.LEFT},
+            {"text": "↑", "dir": Vector2i.UP},
+            {"text": "↓", "dir": Vector2i.DOWN},
+            {"text": "→", "dir": Vector2i.RIGHT}
+        ]:
+            var arrow := Button.new()
+            arrow.text = item.text
+            arrow.custom_minimum_size = Vector2(58, 48)
+            arrow.add_theme_font_size_override("font_size", 28)
+            arrow.pressed.connect(_set_snake_direction.bind(item.dir))
+            dpad.add_child(arrow)
+
+func _set_snake_direction(direction: Vector2i) -> void:
+    if direction + snake_dir != Vector2i.ZERO:
+        snake_dir = direction
+
 func _load_best() -> void:
     var cfg := ConfigFile.new()
     if cfg.load("user://pixel_mix_arcade.cfg") == OK:
@@ -185,7 +213,16 @@ func _set_pipe_pair(index: int, x: float) -> void:
     pipes[index * 2 + 1] = Rect2(x, bottom_y, 72, H - bottom_y)
 
 func _place_food() -> void:
-    food = Vector2i(rng.randi_range(1, 26), rng.randi_range(1, 15))
+    var available: Array[Vector2i] = []
+    for y in range(17):
+        for x in range(28):
+            var cell := Vector2i(x, y)
+            if not snake.has(cell):
+                available.append(cell)
+    if available.is_empty():
+        _finish("Board filled! You win!")
+        return
+    food = available[rng.randi_range(0, available.size() - 1)]
 
 func _process(delta: float) -> void:
     if state != "playing":
@@ -238,48 +275,92 @@ func _step_snake(delta: float) -> void:
         return
     snake_accum = 0
     var head: Vector2i = snake[0] + snake_dir
-    if head.x < 0 or head.x >= 28 or head.y < 0 or head.y >= 17 or snake.has(head):
-        _finish("Game over!")
+    if head.x < 0 or head.x >= 28 or head.y < 0 or head.y >= 17:
+        _finish("You hit the wall!")
         return
+    var eating := head == food
+    # Moving into the current tail cell is legal when the tail moves away this tick.
+    var body_limit := snake.size() if eating else snake.size() - 1
+    for i in range(body_limit):
+        if snake[i] == head:
+            _finish("You hit yourself!")
+            return
     snake.push_front(head)
-    if head == food:
+    if eating:
         score += 10
         _place_food()
     else:
         snake.pop_back()
 
 func _step_pong(delta: float) -> void:
+    var radius := 12.0
+    var previous := ball
     ball += ball_velocity * delta
-    if ball.y < 82 or ball.y > H - 18:
-        ball_velocity.y *= -1
-    cpu_y = move_toward(cpu_y, ball.y, 230 * delta)
-    if ball.x < 62 and absf(ball.y - paddle_y) < 62 and ball_velocity.x < 0:
+    if ball.y - radius < 82.0:
+        ball.y = 82.0 + radius
+        ball_velocity.y = absf(ball_velocity.y)
+    elif ball.y + radius > H - 18.0:
+        ball.y = H - 18.0 - radius
+        ball_velocity.y = -absf(ball_velocity.y)
+    cpu_y = move_toward(cpu_y, ball.y, 230.0 * delta)
+    var player_rect := Rect2(38, paddle_y - 48, 18, 96)
+    var cpu_rect := Rect2(W - 56, cpu_y - 48, 18, 96)
+    var ball_rect := Rect2(ball - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)
+    if ball_velocity.x < 0 and ball_rect.intersects(player_rect) and previous.x >= player_rect.end.x:
+        ball.x = player_rect.end.x + radius
         ball_velocity.x = absf(ball_velocity.x) * 1.03
+        ball_velocity.y += (ball.y - paddle_y) * 2.2
         score += 1
-    if ball.x > W - 62 and absf(ball.y - cpu_y) < 62 and ball_velocity.x > 0:
-        ball_velocity.x = -absf(ball_velocity.x)
-    if ball.x < 0:
+    elif ball_velocity.x > 0 and ball_rect.intersects(cpu_rect) and previous.x <= cpu_rect.position.x:
+        ball.x = cpu_rect.position.x - radius
+        ball_velocity.x = -absf(ball_velocity.x) * 1.02
+        ball_velocity.y += (ball.y - cpu_y) * 1.4
+    if ball.x < -radius:
         _finish("CPU scored. Try again!")
-    elif ball.x > W:
+    elif ball.x > W + radius:
         score += 5
         ball = Vector2(W / 2, H / 2)
-        ball_velocity.x = -260
+        ball_velocity = Vector2(-260, rng.randf_range(-170, 170))
 
 func _step_breakout(delta: float) -> void:
+    var radius := 10.0
+    var previous := ball
     ball += ball_velocity * delta
-    if ball.x < 20 or ball.x > W - 20:
-        ball_velocity.x *= -1
-    if ball.y < 82:
+    if ball.x - radius < 18.0:
+        ball.x = 18.0 + radius
+        ball_velocity.x = absf(ball_velocity.x)
+    elif ball.x + radius > W - 18.0:
+        ball.x = W - 18.0 - radius
+        ball_velocity.x = -absf(ball_velocity.x)
+    if ball.y - radius < 82.0:
+        ball.y = 82.0 + radius
         ball_velocity.y = absf(ball_velocity.y)
-    if ball.y > H - 48 and absf(ball.x - paddle_x) < 78:
+
+    var paddle_rect := Rect2(paddle_x - 65.0, H - 35.0, 130.0, 16.0)
+    var ball_rect := Rect2(ball - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)
+    if ball_velocity.y > 0.0 and ball_rect.intersects(paddle_rect) and previous.y <= paddle_rect.position.y:
+        ball.y = paddle_rect.position.y - radius
         ball_velocity.y = -absf(ball_velocity.y)
+        ball_velocity.x += (ball.x - paddle_x) * 1.4
         score += 1
-    if ball.y > H + 20:
+    if ball.y - radius > H:
         _finish("Ball lost!")
+        return
+
     for i in range(bricks.size() - 1, -1, -1):
-        if Rect2(ball.x - 8, ball.y - 8, 16, 16).intersects(bricks[i]):
+        var brick: Rect2 = bricks[i]
+        if ball_rect.intersects(brick):
+            var from_left := previous.x + radius <= brick.position.x
+            var from_right := previous.x - radius >= brick.end.x
+            var from_top := previous.y + radius <= brick.position.y
+            var from_bottom := previous.y - radius >= brick.end.y
+            if from_left or from_right:
+                ball_velocity.x *= -1.0
+            elif from_top or from_bottom:
+                ball_velocity.y *= -1.0
+            else:
+                ball_velocity.y *= -1.0
             bricks.remove_at(i)
-            ball_velocity.y *= -1
             score += 10
             break
     if bricks.is_empty():
@@ -289,17 +370,23 @@ func _step_flappy(delta: float) -> void:
     flappy_v += 620 * delta
     flappy_y += flappy_v * delta
     for i in range(0, pipes.size(), 2):
-        pipes[i].position.x -= 190 * delta
-        pipes[i + 1].position.x -= 190 * delta
-        if pipes[i].position.x < -80:
-            _set_pipe_pair(int(i / 2), 940)
+        var top_pipe: Rect2 = pipes[i]
+        var bottom_pipe: Rect2 = pipes[i + 1]
+        top_pipe.position.x -= 190.0 * delta
+        bottom_pipe.position.x -= 190.0 * delta
+        pipes[i] = top_pipe
+        pipes[i + 1] = bottom_pipe
+        if top_pipe.position.x < -80.0:
+            _set_pipe_pair(int(i / 2), 940.0)
             score += 1
     var bird := Rect2(150, flappy_y - 14, 28, 28)
-    if flappy_y < 78 or flappy_y > H - 12:
+    if flappy_y < 78.0 or flappy_y > H - 12.0:
         _finish("Try another flight!")
-    for pipe in pipes:
+        return
+    for pipe: Rect2 in pipes:
         if bird.intersects(pipe):
             _finish("Pipe collision!")
+            return
 
 func _finish(text_value: String) -> void:
     state = "over"
