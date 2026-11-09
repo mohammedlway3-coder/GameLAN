@@ -15,6 +15,9 @@ var home_background: ColorRect
 var home_title: Label
 var home_tagline: Label
 var theme_selector: OptionButton
+var game_search_input: LineEdit
+var search_result_label: Label
+var catalog_groups: Array[Dictionary] = []
 var mod_file_dialog: FileDialog
 var mods_dialog: AcceptDialog
 var current_game
@@ -108,6 +111,19 @@ func _build_interface() -> void:
     theme_selector.item_selected.connect(_on_theme_selected)
     mod_tools.add_child(theme_selector)
 
+    var search_row := HBoxContainer.new()
+    search_row.add_theme_constant_override("separation", 8)
+    menu_root.add_child(search_row)
+    game_search_input = LineEdit.new()
+    game_search_input.placeholder_text = "🔎 Search games and worlds by name, description, or type..."
+    game_search_input.clear_button_enabled = true
+    game_search_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    game_search_input.text_changed.connect(_on_game_search_changed)
+    search_row.add_child(game_search_input)
+    search_result_label = Label.new()
+    search_result_label.text = "All games"
+    search_row.add_child(search_result_label)
+
     mod_file_dialog = FileDialog.new()
     mod_file_dialog.title = "Import a GameLAN JSON mod"
     mod_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
@@ -136,10 +152,11 @@ func _build_interface() -> void:
     add_child(game_root)
 
 func _populate_catalog() -> void:
+    catalog_groups.clear()
     for child in catalog_sections.get_children():
         child.queue_free()
 
-    _add_section_title(catalog_sections, "🎮  ARCADE MINIGAMES")
+    var arcade_header := _add_section_title(catalog_sections, "🎮  ARCADE MINIGAMES")
     content_grid = GridContainer.new()
     content_grid.columns = 3
     content_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -148,10 +165,11 @@ func _populate_catalog() -> void:
     catalog_sections.add_child(content_grid)
     for game_data in Catalog.MINI_GAMES:
         _add_game_card(content_grid, game_data, false)
+    catalog_groups.append({"header": arcade_header, "grid": content_grid})
 
     var community_cards := ModLoader.get_minigame_cards()
     if not community_cards.is_empty():
-        _add_section_title(catalog_sections, "🧩  COMMUNITY MINIGAME MODS")
+        var community_header := _add_section_title(catalog_sections, "🧩  COMMUNITY MINIGAME MODS")
         var community_grid := GridContainer.new()
         community_grid.columns = 3
         community_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -160,8 +178,9 @@ func _populate_catalog() -> void:
         catalog_sections.add_child(community_grid)
         for game_data in community_cards:
             _add_game_card(community_grid, game_data, false)
+        catalog_groups.append({"header": community_header, "grid": community_grid})
 
-    _add_section_title(catalog_sections, "🌌  3D WORLDS & TYCOONS")
+    var worlds_header := _add_section_title(catalog_sections, "🌌  3D WORLDS & TYCOONS")
     var world_grid := GridContainer.new()
     world_grid.columns = 2
     world_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -172,6 +191,8 @@ func _populate_catalog() -> void:
         _add_game_card(world_grid, world_data, true)
     for world_data in ModLoader.get_tycoon_worlds():
         _add_game_card(world_grid, world_data, true)
+    catalog_groups.append({"header": worlds_header, "grid": world_grid})
+    _apply_game_search(game_search_input.text if is_instance_valid(game_search_input) else "")
 
 func _populate_theme_selector() -> void:
     if not is_instance_valid(theme_selector):
@@ -271,12 +292,13 @@ func _on_mod_file_selected(path: String) -> void:
         _populate_theme_selector()
         _apply_home_theme(ModLoader.active_theme_id)
 
-func _add_section_title(parent: VBoxContainer, text_value: String) -> void:
+func _add_section_title(parent: VBoxContainer, text_value: String) -> Label:
     var label := Label.new()
     label.text = text_value
     label.add_theme_font_size_override("font_size", 24)
     label.add_theme_color_override("font_color", Color("#ff2e88"))
     parent.add_child(label)
+    return label
 
 func _add_game_card(parent: GridContainer, data: Dictionary, is_3d: bool) -> void:
     var button := Button.new()
@@ -284,8 +306,41 @@ func _add_game_card(parent: GridContainer, data: Dictionary, is_3d: bool) -> voi
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     button.text = "%s  %s\n%s\n%s" % [data.get("icon", "🎮"), data.name, data.description, "3D WORLD" if is_3d else "ARCADE"]
     button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    var searchable_text := "%s %s %s %s %s" % [data.get("id", ""), data.get("name", ""), data.get("description", ""), data.get("kind", ""), "3d world tycoon" if is_3d else "arcade minigame"]
+    button.set_meta("search_text", searchable_text.to_lower())
     button.pressed.connect(_open_game.bind(data, is_3d))
     parent.add_child(button)
+
+
+func _on_game_search_changed(query: String) -> void:
+    _apply_game_search(query)
+
+func _apply_game_search(query: String) -> void:
+    var normalized_query := query.strip_edges().to_lower()
+    var visible_count := 0
+    var total_count := 0
+    for group_variant in catalog_groups:
+        var group: Dictionary = group_variant
+        var header: Label = group.header
+        var grid: GridContainer = group.grid
+        var group_has_results := false
+        for child in grid.get_children():
+            if not (child is Button):
+                continue
+            var card: Button = child
+            total_count += 1
+            var matches := normalized_query.is_empty() or str(card.get_meta("search_text", "")).contains(normalized_query)
+            card.visible = matches
+            if matches:
+                visible_count += 1
+                group_has_results = true
+        header.visible = group_has_results
+        grid.visible = group_has_results
+    if is_instance_valid(search_result_label):
+        if normalized_query.is_empty():
+            search_result_label.text = "%d games & worlds" % total_count
+        else:
+            search_result_label.text = "%d / %d found" % [visible_count, total_count]
 
 func _open_game(data: Dictionary, is_3d: bool) -> void:
     menu_root.visible = false
