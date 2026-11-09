@@ -12,6 +12,15 @@ This is the beginning of the native Godot 4 / GDScript conversion of the uploade
 - A reusable 3D tycoon framework with procedural 3D scene, upgrades, income, saving, and rebirth progression.
 - Local high-score saving for supported arcade games.
 
+## Recent gameplay and camera fixes
+
+- Snake now has visible touch direction buttons, keyboard direction support, wall/self collision checks, legal tail-cell movement, and food placement that avoids the snake.
+- Pong and Breakout use improved ball/paddle collision checks and wall bounds; Flappy Flyer updates pipe rectangles reliably and stops processing after a collision.
+- Restart resets the Snake movement timer and 2048 swipe origin.
+- The 3D worlds now use a camera rig aimed at the world center, touch/mouse drag orbit, zoom buttons, mouse-wheel zoom, and a viewport resolution that follows the device aspect ratio.
+
+These changes have been reviewed and committed, but they have **not** been compiled or run in the Godot editor in this environment. Godot parser/runtime validation and testing on the target tablet are still required.
+
 ## Honest porting status
 
 This is **not yet a complete conversion** of every original game. The source HTML contains many individual JavaScript game implementations and a Three.js-based 3D system. The home screen lists the games, but the games not yet implemented in GDScript currently show an explicit porting-queue screen. The 3D tycoon framework is a native Godot recreation of the core build/income loop; its original detailed models, animations, and all source-specific systems still need to be ported.
