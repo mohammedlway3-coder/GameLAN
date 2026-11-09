@@ -138,7 +138,8 @@ func validate_mod(data: Dictionary) -> String:
                 if not ["b", "s", "c", "k"].has(str(part[0])):
                     return "Unsupported building part type."
                 for value_index in range(1, 7):
-                    if typeof(part[value_index]) not in [TYPE_INT, TYPE_FLOAT]:
+                    var value_type := typeof(part[value_index])
+                    if value_type != TYPE_INT and value_type != TYPE_FLOAT:
                         return "Building dimensions and positions must be numbers."
                     var numeric_value := float(part[value_index])
                     if not is_finite(numeric_value) or absf(numeric_value) > 20.0:
