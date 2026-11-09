@@ -561,6 +561,7 @@ func _step_extended(delta: float) -> void:
         "platform", "skyhop":
             player_velocity.y += 900.0 * delta
             player_pos += player_velocity * delta
+            player_pos.x = clampf(player_pos.x, 25.0, W - 25.0)
             for item in entities:
                 if item.kind == "platform":
                     var platform_pos: Vector2 = item.pos
@@ -717,10 +718,11 @@ func _tap_extended(x: float, y: float) -> void:
             if not sequence_input:
                 return
             var cols := 2 if game_id == "simon" else 3
-            var cell_w := W / float(cols)
+            var cell_w := 360.0 if cols == 2 else 250.0
             var cell_h := 350.0 / float(cols)
-            var col := clampi(int(x / cell_w), 0, cols - 1)
-            var row := clampi(int((y - 105.0) / cell_h), 0, cols - 1)
+            var start_x := (W - cell_w * float(cols)) * 0.5
+            var col := clampi(int((x - start_x) / cell_w), 0, cols - 1)
+            var row := clampi(int((y - 130.0) / cell_h), 0, cols - 1)
             var chosen := row * cols + col
             if chosen == sequence[sequence_step]:
                 sequence_step += 1
@@ -734,7 +736,7 @@ func _tap_extended(x: float, y: float) -> void:
             else:
                 _finish("Sequence broken! Length: %d" % score)
         "mathq", "quiz":
-            var option_index := clampi(int((y - 160.0) / 85.0), 0, 3)
+            var option_index := clampi(int((y - 220.0) / 76.0), 0, 3)
             if option_index == question_answer:
                 score += 10
                 if (game_id == "mathq" and question_round >= 8) or (game_id == "quiz" and question_round >= 5):
