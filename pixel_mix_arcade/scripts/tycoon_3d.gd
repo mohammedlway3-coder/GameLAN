@@ -12,6 +12,10 @@ var level := 1
 var xp := 0.0
 var visitors := 0
 var guest_happiness := 75.0
+var guest_hunger := 25.0
+var guest_thirst := 20.0
+var guest_tiredness := 15.0
+var guest_restroom_need := 10.0
 var guest_spawn_timer := 0.0
 var guest_income_timer := 0.0
 var entry_fee := 5.0
@@ -226,7 +230,7 @@ func _build_ui() -> void:
     panel.offset_left = 12
     panel.offset_top = 12
     panel.offset_right = -12
-    panel.offset_bottom = 176
+    panel.offset_bottom = 260 if world_id == "park3d" else 176
     add_child(panel)
     var column := VBoxContainer.new()
     panel.add_child(column)
@@ -426,7 +430,8 @@ func _reset_camera() -> void:
     _apply_camera()
 
 func _is_world_area(position: Vector2) -> bool:
-    return position.y > 185.0 and position.y < size.y - 205.0
+    var top_limit := 275.0 if world_id == "park3d" else 185.0
+    return position.y > top_limit and position.y < size.y - 205.0
 
 func _input(event: InputEvent) -> void:
     if event is InputEventScreenTouch:
@@ -509,7 +514,7 @@ func _refresh_ui() -> void:
     if world_id == "park3d" and is_instance_valid(level_label):
         level_label.text = "PARK LEVEL %d  •  XP %.0f / %.0f" % [level, xp, _xp_needed()]
         park_stats_label.text = "Rating: %.1f / 5  •  Visitors: %d  •  Entry: $%.1f" % [_park_rating(), visitors, entry_fee]
-        guest_stats_label.text = "Guest happiness: %.0f%%  •  Services F/D/R/B: %d/%d/%d/%d" % [guest_happiness, service_counts[0], service_counts[1], service_counts[2], service_counts[3]]
+        guest_stats_label.text = "Happiness %.0f%%  •  Needs H/T/R/T: %.0f/%.0f/%.0f/%.0f" % [guest_happiness, guest_hunger, guest_thirst, guest_restroom_need, guest_tiredness]
         fee_label.text = "ENTRY FEE $%.1f" % entry_fee
     for i in range(mini(6, upgrade_labels.size())):
         upgrade_labels[i].text = "%s  •  Owned: %d" % [world_data.buildings[i], owned[i]]
@@ -527,7 +532,7 @@ func _park_rating() -> float:
     var rides := _total_owned()
     var services := service_counts[0] + service_counts[1] + service_counts[2] + service_counts[3]
     var raw := float(rides) * 0.42 + float(services) * 0.22 + guest_happiness * 0.012
-    return clampf(raw / 2.0, 0.5, 5.0)
+    return clampf(raw, 0.5, 5.0)
 
 func _rebuild_guest_visuals() -> void:
     if not is_instance_valid(scene_root):
@@ -553,7 +558,7 @@ func _spawn_guest() -> void:
     scene_root.add_child(guest)
     var angle := randf() * TAU
     guest.position = Vector3(cos(angle) * 6.2, 0.5, sin(angle) * 6.2)
-    guest_nodes.append({"node": guest, "angle": angle, "time": 0.0, "spent": false})
+    guest_nodes.append({"node": guest, "angle": angle, "time": 0.0, "age": 0.0})
     visitors = guest_nodes.size()
 
 func _step_guests(delta: float) -> void:
@@ -571,8 +576,13 @@ func _step_guests(delta: float) -> void:
         var angle: float = float(item.get("angle", 0.0)) + delta * 0.28
         item["angle"] = angle
         item["time"] = float(item.get("time", 0.0)) + delta
+        item["age"] = float(item.get("age", 0.0)) + delta
         node.position = Vector3(cos(angle) * 6.2, 0.5, sin(angle) * 6.2)
         node.rotation.y = -angle
+        if float(item["age"]) >= 24.0:
+            node.queue_free()
+            guest_nodes.remove_at(i)
+            continue
         if float(item["time"]) >= 8.0:
             item["time"] = 0.0
             var income := entry_fee + float(_total_owned()) * 1.5 + float(service_counts[0] + service_counts[1]) * 0.8
@@ -581,10 +591,17 @@ func _step_guests(delta: float) -> void:
             cash += income
             lifetime += income
             _add_xp(3.0)
-            if service_counts[0] + service_counts[1] + service_counts[2] > 0:
-                guest_happiness = minf(100.0, guest_happiness + 1.2)
-            else:
-                guest_happiness = maxf(25.0, guest_happiness - 0.3)
+            guest_hunger = maxf(0.0, guest_hunger - (18.0 if service_counts[0] > 0 else 3.0))
+            guest_thirst = maxf(0.0, guest_thirst - (20.0 if service_counts[1] > 0 else 3.5))
+            guest_restroom_need = maxf(0.0, guest_restroom_need - (22.0 if service_counts[2] > 0 else 3.0))
+            guest_tiredness = maxf(0.0, guest_tiredness - (18.0 if service_counts[3] > 0 else 2.5))
+            var need_score := (guest_hunger + guest_thirst + guest_restroom_need + guest_tiredness) / 4.0
+            var price_penalty := maxf(0.0, entry_fee - 10.0) * 0.18
+            guest_happiness = clampf(guest_happiness + 0.8 - need_score * 0.018 - price_penalty * 0.1, 15.0, 100.0)
+            guest_hunger = minf(100.0, guest_hunger + 2.0)
+            guest_thirst = minf(100.0, guest_thirst + 2.5)
+            guest_restroom_need = minf(100.0, guest_restroom_need + 1.8)
+            guest_tiredness = minf(100.0, guest_tiredness + 1.5)
             _refresh_ui()
         guest_nodes[i] = item
     visitors = guest_nodes.size()
