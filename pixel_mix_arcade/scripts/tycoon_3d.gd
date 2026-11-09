@@ -12,6 +12,11 @@ var owned: Array[int] = [0, 0, 0, 0, 0, 0]
 var income_timer := 0.0
 var world_view: SubViewport
 var scene_root: Node3D
+var camera_rig: Node3D
+var world_camera: Camera3D
+var camera_distance := 22.0
+var camera_dragging := false
+var last_pointer := Vector2.ZERO
 var cash_label: Label
 var income_label: Label
 var upgrade_list: VBoxContainer
@@ -27,6 +32,7 @@ func _ready() -> void:
     _build_view()
     _build_ui()
     _refresh_ui()
+    _apply_camera()
     set_process(true)
 
 func _load_save() -> void:
@@ -55,8 +61,9 @@ func _build_view() -> void:
     container.stretch = true
     add_child(container)
     world_view = SubViewport.new()
-    world_view.size = Vector2i(1000, 700)
+    world_view.size = Vector2i(1200, 800)
     world_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+    world_view.handle_input_locally = false
     container.add_child(world_view)
 
     scene_root = Node3D.new()
@@ -75,11 +82,18 @@ func _build_view() -> void:
     world.environment = environment
     scene_root.add_child(world)
 
-    var camera := Camera3D.new()
-    camera.position = Vector3(12, 13, 18)
-    camera.look_at(Vector3(0, 0.8, 0))
-    scene_root.add_child(camera)
-    camera.current = true
+    camera_rig = Node3D.new()
+    camera_rig.name = "CameraRig"
+    camera_rig.position = Vector3(0, 0.8, 0)
+    camera_rig.rotation = Vector3(deg_to_rad(-8.0), deg_to_rad(35.0), 0.0)
+    scene_root.add_child(camera_rig)
+    world_camera = Camera3D.new()
+    world_camera.name = "WorldCamera"
+    world_camera.fov = 55.0
+    world_camera.near = 0.1
+    world_camera.far = 250.0
+    camera_rig.add_child(world_camera)
+    world_camera.current = true
 
     var light := DirectionalLight3D.new()
     light.rotation_degrees = Vector3(-55, -35, 0)
@@ -178,6 +192,16 @@ func _build_ui() -> void:
     tap_button.custom_minimum_size = Vector2(170, 46)
     tap_button.pressed.connect(_tap_income)
     buttons.add_child(tap_button)
+    var zoom_out := Button.new()
+    zoom_out.text = "−"
+    zoom_out.custom_minimum_size = Vector2(46, 46)
+    zoom_out.pressed.connect(func(): _change_zoom(2.0))
+    buttons.add_child(zoom_out)
+    var zoom_in := Button.new()
+    zoom_in.text = "+"
+    zoom_in.custom_minimum_size = Vector2(46, 46)
+    zoom_in.pressed.connect(func(): _change_zoom(-2.0))
+    buttons.add_child(zoom_in)
     rebirth_button = Button.new()
     rebirth_button.text = "REBIRTH"
     rebirth_button.pressed.connect(_rebirth)
@@ -256,6 +280,50 @@ func _rebirth() -> void:
             group.scale = Vector3.ONE * 0.001
     _refresh_ui()
     _save()
+
+func _change_zoom(amount: float) -> void:
+    camera_distance = clampf(camera_distance + amount, 12.0, 38.0)
+    _apply_camera()
+
+func _apply_camera() -> void:
+    if not is_instance_valid(world_camera):
+        return
+    world_camera.position = Vector3(0.0, camera_distance * 0.42, camera_distance)
+    world_camera.look_at(Vector3.ZERO, Vector3.UP)
+
+func _is_world_area(position: Vector2) -> bool:
+    return position.y > 185.0 and position.y < size.y - 205.0
+
+func _unhandled_input(event: InputEvent) -> void:
+    if event is InputEventScreenTouch:
+        if event.pressed and _is_world_area(event.position):
+            camera_dragging = true
+            last_pointer = event.position
+        elif not event.pressed:
+            camera_dragging = false
+    elif event is InputEventScreenDrag and camera_dragging:
+        _orbit_camera(event.position - last_pointer)
+        last_pointer = event.position
+    elif event is InputEventMouseButton:
+        if event.button_index == MOUSE_BUTTON_LEFT:
+            if event.pressed and _is_world_area(event.position):
+                camera_dragging = true
+                last_pointer = event.position
+            elif not event.pressed:
+                camera_dragging = false
+        elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
+            _change_zoom(-1.5)
+        elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+            _change_zoom(1.5)
+    elif event is InputEventMouseMotion and camera_dragging:
+        _orbit_camera(event.position - last_pointer)
+        last_pointer = event.position
+
+func _orbit_camera(movement: Vector2) -> void:
+    if not is_instance_valid(camera_rig):
+        return
+    camera_rig.rotation.y -= movement.x * 0.008
+    camera_rig.rotation.x = clampf(camera_rig.rotation.x - movement.y * 0.005, deg_to_rad(-35.0), deg_to_rad(12.0))
 
 func _process(delta: float) -> void:
     income_timer += delta
