@@ -10,7 +10,7 @@ var status_label: Label
 var player_name_input: LineEdit
 var host_ip_input: LineEdit
 var content_grid: GridContainer
-var current_game: Control
+var current_game
 
 func _ready() -> void:
     _build_interface()
@@ -146,7 +146,7 @@ func _open_game(data: Dictionary, is_3d: bool) -> void:
         current_game.game_name = data.name
         current_game.game_description = data.description
     current_game.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    current_game.back_requested.connect(_return_to_menu)
+    current_game.connect("back_requested", Callable(self, "_return_to_menu"))
     game_root.add_child(current_game)
 
 func _return_to_menu() -> void:
