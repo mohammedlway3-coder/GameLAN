@@ -116,7 +116,6 @@ func _submit_game_event(event_name: String, payload: Dictionary) -> void:
     var sender := multiplayer.get_remote_sender_id()
     var safe_event := event_name.left(40)
     var safe_payload := payload
-    _relay_game_event(sender, safe_event, safe_payload)
     _relay_game_event.rpc(sender, safe_event, safe_payload)
 
 @rpc("authority", "call_local", "reliable")
