@@ -1,0 +1,67 @@
+{
+  "id": "homepage_theme_collection",
+  "version": "1.0",
+  "default_theme": "neon_arcade",
+  "themes": [
+    {
+      "id": "neon_arcade",
+      "name": "Neon Arcade",
+      "description": "Bright cyan and magenta arcade glow.",
+      "background": "#0b0716",
+      "panel": "#19132b",
+      "accent": "#3df2ff",
+      "secondary": "#ff2e88",
+      "highlight": "#ffb43a",
+      "text": "#f4eeff",
+      "muted": "#a9a0c4"
+    },
+    {
+      "id": "pixel_retro",
+      "name": "Pixel Retro",
+      "description": "Warm 8-bit cabinet colors.",
+      "background": "#171923",
+      "panel": "#292d3e",
+      "accent": "#8bd450",
+      "secondary": "#f7768e",
+      "highlight": "#e0af68",
+      "text": "#f0f0e8",
+      "muted": "#a9b1d6"
+    },
+    {
+      "id": "space_station",
+      "name": "Space Station",
+      "description": "Deep space blues with electric highlights.",
+      "background": "#080f25",
+      "panel": "#142344",
+      "accent": "#54d6ff",
+      "secondary": "#a78bfa",
+      "highlight": "#fbbf24",
+      "text": "#e6f1ff",
+      "muted": "#9cb4d8"
+    },
+    {
+      "id": "nature_world",
+      "name": "Nature World",
+      "description": "Fresh greens and sky colors.",
+      "background": "#10251d",
+      "panel": "#1e3b2c",
+      "accent": "#8bd450",
+      "secondary": "#55c2a3",
+      "highlight": "#ffd166",
+      "text": "#f1f8e9",
+      "muted": "#b8d1bd"
+    },
+    {
+      "id": "fantasy_castle",
+      "name": "Fantasy Castle",
+      "description": "Violet halls, lavender highlights, and gold.",
+      "background": "#171126",
+      "panel": "#2b1e43",
+      "accent": "#c4a7ff",
+      "secondary": "#ff8fc7",
+      "highlight": "#ffd166",
+      "text": "#fff5ff",
+      "muted": "#c2b5d7"
+    }
+  ]
+}
