@@ -5,6 +5,7 @@ signal back_requested
 const Catalog = preload("res://scripts/game_catalog.gd")
 var world_id := "pizza3d"
 var world_data: Dictionary = {}
+var custom_world_data: Dictionary = {}
 var cash := 0.0
 var lifetime := 0.0
 var rebirths := 0
@@ -53,10 +54,13 @@ var service_visuals: Array[Node3D] = []
 var camera_reset_button: Button
 
 func _ready() -> void:
-    for data in Catalog.WORLDS_3D:
-        if data.id == world_id:
-            world_data = data
-            break
+    if not custom_world_data.is_empty():
+        world_data = custom_world_data
+    else:
+        for data in Catalog.WORLDS_3D:
+            if data.id == world_id:
+                world_data = data
+                break
     _load_save()
     _build_view()
     _build_ui()
@@ -126,8 +130,9 @@ func _build_view() -> void:
     environment.background_mode = Environment.BG_SKY
     var sky := Sky.new()
     var sky_material := ProceduralSkyMaterial.new()
-    sky_material.sky_top_color = Color("#20204a")
-    sky_material.sky_horizon_color = Color("#8a6bb5")
+    var sky_color: Color = world_data.get("sky_color", Color("#20204a"))
+    sky_material.sky_top_color = sky_color.darkened(0.28)
+    sky_material.sky_horizon_color = sky_color.lightened(0.12)
     sky.sky_material = sky_material
     environment.sky = sky
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -164,7 +169,9 @@ func _build_view() -> void:
         "space3d": ground_mat.albedo_color = Color("#1d2548")
         "park3d": ground_mat.albedo_color = Color("#48734d")
         "robot3d": ground_mat.albedo_color = Color("#35465a")
-        _: ground_mat.albedo_color = Color("#28243d")
+        _: ground_mat.albedo_color = world_data.get("ground_color", Color("#28243d"))
+    if world_data.has("ground_color"):
+        ground_mat.albedo_color = world_data.ground_color
     ground_mat.roughness = 0.95
     ground.material_override = ground_mat
     scene_root.add_child(ground)
@@ -218,6 +225,11 @@ func _add_building(index: int, at: Vector3) -> void:
     var group := Node3D.new()
     group.position = at
     scene_root.add_child(group)
+    if world_data.has("recipes"):
+        _add_custom_building_parts(group, index)
+        group.scale = Vector3.ONE * (0.001 if owned[index] == 0 else 1.0 + minf(0.6, owned[index] * 0.05))
+        group.name = "Building_%d" % index
+        return
     var mesh_instance := MeshInstance3D.new()
     var box := BoxMesh.new()
     box.size = Vector3(1.2 + index * 0.15, 1.0 + index * 0.35, 1.2 + index * 0.15)
@@ -255,6 +267,52 @@ func _add_building(index: int, at: Vector3) -> void:
     _add_world_details(group, index, box.size)
     group.scale = Vector3.ONE * (0.001 if owned[index] == 0 else 1.0 + minf(0.6, owned[index] * 0.05))
     group.name = "Building_%d" % index
+
+func _add_custom_building_parts(parent: Node3D, building_index: int) -> void:
+    var recipes: Array = world_data.get("recipes", [])
+    if building_index < 0 or building_index >= recipes.size():
+        return
+    var recipe: Array = recipes[building_index]
+    for part_variant in recipe:
+        if not part_variant is Array or part_variant.size() < 8:
+            continue
+        var part: Array = part_variant
+        var part_type := str(part[0])
+        var width := maxf(0.1, float(part[1]))
+        var height := maxf(0.1, float(part[2]))
+        var depth := maxf(0.1, float(part[3]))
+        var mesh: Mesh
+        match part_type:
+            "b":
+                var box := BoxMesh.new()
+                box.size = Vector3(width, height, depth)
+                mesh = box
+            "s":
+                var sphere := SphereMesh.new()
+                sphere.radius = maxf(width, depth) * 0.5
+                sphere.height = maxf(height, sphere.radius * 2.0)
+                mesh = sphere
+            "c":
+                var cylinder := CylinderMesh.new()
+                cylinder.top_radius = width
+                cylinder.bottom_radius = depth
+                cylinder.height = height
+                mesh = cylinder
+            "k":
+                var capsule := CapsuleMesh.new()
+                capsule.radius = maxf(width, depth) * 0.5
+                capsule.height = maxf(height, capsule.radius * 2.0)
+                mesh = capsule
+            _:
+                continue
+        var piece := MeshInstance3D.new()
+        piece.mesh = mesh
+        piece.position = Vector3(float(part[4]), float(part[5]), float(part[6]))
+        var material := StandardMaterial3D.new()
+        material.albedo_color = Color(str(part[7]))
+        material.metallic = 0.12
+        piece.material_override = material
+        parent.add_child(piece)
 
 func _add_detail_piece(parent: Node3D, mesh: Mesh, at: Vector3, tint: Color, rotation_value: Vector3 = Vector3.ZERO) -> void:
     var piece := MeshInstance3D.new()
