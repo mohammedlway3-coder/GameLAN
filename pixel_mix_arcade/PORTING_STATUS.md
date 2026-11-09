@@ -31,6 +31,8 @@ The uploaded HTML source identifies a catalogue of arcade minigames and five 3D 
 - [x] Native 3D tycoon framework with procedural structures, upgrades, passive income, saving and rebirth
 - [x] Local high-score saving
 - [x] Zoo Tycoon data pack copied into the project as a source mod asset
+- [x] Add six additional tycoon packs, four minigame packs, and five home-page palettes
+- [x] Add JSON mod discovery, validation, user://mods import, community mod cards, custom tycoon recipe rendering, and saved home-page theme selection
 
 ## Not complete yet
 
@@ -40,10 +42,12 @@ The uploaded HTML source identifies a catalogue of arcade minigames and five 3D 
 - [x] Add shared visitor, passive-income, XP/level unlock and rebirth progression
 - [x] Add Theme Park Tycoon-style park entry pricing, visitor needs/happiness, services, cleanliness/rating and a starter mission
 - [ ] Expand world-specific building models, placement/build mode, animations and deeper progression
-- [ ] Load and validate JSON mod packs in Godot
+- [x] Load and validate JSON tycoon, minigame-pack, and home-page theme definitions
 - [ ] Connect each game to game-specific LAN state synchronization
 - [ ] Add LAN lobby roster/ready UI and per-game multiplayer rules
 - [ ] Run Godot editor validation and two-device testing
 - [ ] Configure Android export preset, app icon, package ID and signing
+
+The JSON loader and UI have been reviewed statically, but have not yet been run through the Godot parser/editor. Minigame pack entries currently launch the referenced built-in game rules; their challenge parameters are displayed as metadata and are not gameplay modifiers yet.
 
 All 51 minigames have first-pass playable implementations. The remaining arcade work is refinement and quality assurance, not filling blank porting-queue screens. Full feature parity, LAN synchronization, and Godot runtime validation are still outstanding.
