@@ -50,7 +50,7 @@ func _load_mod_file(file_path: String) -> void:
     file.close()
     var parser := JSON.new()
     var parse_error := parser.parse(source)
-    if parse_error != OK or not parser.data is Dictionary:
+    if parse_error != OK or not (parser.data is Dictionary):
         load_errors.append("%s: invalid JSON object." % file_path)
         return
     _register_mod(parser.data, file_path)
@@ -116,36 +116,44 @@ func validate_mod(data: Dictionary) -> String:
 
     if data.has("tycoon"):
         var tycoon: Variant = data.tycoon
-        if not tycoon is Dictionary:
+        if not (tycoon is Dictionary):
             return "The tycoon field must be an object."
         for key in ["n", "e", "d", "cur", "tap", "sky", "gr", "core", "names", "rec"]:
             if not tycoon.has(key):
                 return "Tycoon data is missing '%s'." % key
-        if not tycoon.names is Array or tycoon.names.size() != 6:
+        if not (tycoon.names is Array) or tycoon.names.size() != 6:
             return "Tycoon mods need exactly six building names."
-        if not tycoon.rec is Array or tycoon.rec.size() != 6:
+        if not (tycoon.rec is Array) or tycoon.rec.size() != 6:
             return "Tycoon mods need exactly six building recipes."
         for color_key in ["sky", "gr", "core"]:
             if not _valid_color(str(tycoon[color_key])):
                 return "Invalid color value in '%s'." % color_key
         for recipe_variant in tycoon.rec:
-            if not recipe_variant is Array or recipe_variant.is_empty() or recipe_variant.size() > 20:
+            if not (recipe_variant is Array) or recipe_variant.is_empty() or recipe_variant.size() > 20:
                 return "Each building recipe must contain 1-20 parts."
             for part_variant in recipe_variant:
-                if not part_variant is Array or part_variant.size() < 8:
+                if not (part_variant is Array) or part_variant.size() < 8:
                     return "Each building part needs type, dimensions, position, and color."
                 var part: Array = part_variant
                 if not ["b", "s", "c", "k"].has(str(part[0])):
                     return "Unsupported building part type."
+                for value_index in range(1, 7):
+                    if typeof(part[value_index]) not in [TYPE_INT, TYPE_FLOAT]:
+                        return "Building dimensions and positions must be numbers."
+                    var numeric_value := float(part[value_index])
+                    if not is_finite(numeric_value) or absf(numeric_value) > 20.0:
+                        return "Building dimensions and positions must stay within -20 to 20."
+                if float(part[1]) <= 0.0 or float(part[2]) <= 0.0 or float(part[3]) <= 0.0:
+                    return "Building dimensions must be greater than zero."
                 if not _valid_color(str(part[7])):
                     return "A building part has an invalid color."
         return ""
 
     if str(data.get("category", "")) == "minigame_pack":
-        if not data.get("games", null) is Array or data.games.is_empty() or data.games.size() > 30:
+        if not (data.get("games", null) is Array) or data.games.is_empty() or data.games.size() > 30:
             return "A minigame pack needs 1-30 game entries."
         for game_variant in data.games:
-            if not game_variant is Dictionary:
+            if not (game_variant is Dictionary):
                 return "Every minigame entry must be an object."
             var game_id := str(game_variant.get("game_id", ""))
             if not _is_builtin_game(game_id):
@@ -155,10 +163,10 @@ func validate_mod(data: Dictionary) -> String:
         return ""
 
     if data.has("themes"):
-        if not data.themes is Array or data.themes.is_empty() or data.themes.size() > 30:
+        if not (data.themes is Array) or data.themes.is_empty() or data.themes.size() > 30:
             return "A theme pack needs 1-30 themes."
         for theme_variant in data.themes:
-            if not theme_variant is Dictionary:
+            if not (theme_variant is Dictionary):
                 return "Every theme must be an object."
             for key in ["id", "name", "background", "panel", "accent", "secondary", "highlight", "text", "muted"]:
                 if not theme_variant.has(key):
