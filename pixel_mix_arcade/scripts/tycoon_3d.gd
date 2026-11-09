@@ -289,7 +289,7 @@ func _apply_camera() -> void:
     if not is_instance_valid(world_camera):
         return
     world_camera.position = Vector3(0.0, camera_distance * 0.42, camera_distance)
-    world_camera.look_at(Vector3.ZERO, Vector3.UP)
+    world_camera.look_at(camera_rig.global_position, Vector3.UP)
 
 func _is_world_area(position: Vector2) -> bool:
     return position.y > 185.0 and position.y < size.y - 205.0
