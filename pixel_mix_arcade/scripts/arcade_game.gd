@@ -589,14 +589,18 @@ func _step_extended(delta: float) -> void:
             if player_pos.y < 80.0:
                 score += 1
                 player_pos = Vector2(W / 2.0, H - 48.0)
+                if score >= 5:
+                    _finish("Five crossings completed!")
         "cave":
             var center_y := 290.0 + sin(world_clock * 1.3) * 95.0
-            player_pos.x = 180.0 + fmod(world_clock * 100.0, 500.0)
+            player_pos.x = 180.0 + fposmod(world_clock * 100.0, 500.0)
             if player_pos.x > 680.0:
                 player_pos.x = 180.0
                 score += 1
             if absf(player_pos.y - center_y) > 105.0:
                 _finish("You touched the cave wall!")
+            elif world_clock >= 45.0:
+                _finish("Tunnel cleared! Score: %d" % score)
         "missile", "balloons", "aim", "duck", "wbomb", "beat", "lasers":
             spawn_clock += delta
             if spawn_clock >= (0.8 if game_id == "missile" else 1.15):
@@ -609,6 +613,8 @@ func _step_extended(delta: float) -> void:
                 _finish("Beat complete! Score: %d" % score)
             elif game_id == "lasers" and world_clock >= 30.0:
                 _finish("Laser course complete!")
+            elif game_id in ["balloons", "aim", "duck", "wbomb"] and world_clock >= 35.0:
+                _finish("Challenge complete! Score: %d" % score)
         "simon", "gridmem", "slots":
             if not sequence_input:
                 sequence_show_timer -= delta
@@ -635,8 +641,10 @@ func _step_extended(delta: float) -> void:
                     _finish("Quiz complete! Score: %d" % score)
         "stroop":
             question_timer += delta
+            if question_timer >= 45.0: _finish("Colour challenge complete! Score: %d" % score)
         "hilo":
             question_timer += delta
+            if question_timer >= 60.0: _finish("Card challenge complete! Score: %d" % score)
         "power", "darts":
             question_timer += delta
             target_value = int(fposmod(float(target_value) + 145.0 * delta, 100.0))
