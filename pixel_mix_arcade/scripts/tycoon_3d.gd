@@ -28,7 +28,7 @@ var world_view: SubViewport
 var scene_root: Node3D
 var camera_rig: Node3D
 var world_camera: Camera3D
-var camera_distance := 22.0
+var camera_distance := 26.0
 var camera_dragging := false
 var last_pointer := Vector2.ZERO
 var active_touches: Dictionary = {}
@@ -128,7 +128,7 @@ func _build_view() -> void:
     camera_rig = Node3D.new()
     camera_rig.name = "CameraRig"
     camera_rig.position = Vector3(0, 0.8, 0)
-    camera_rig.rotation = Vector3(deg_to_rad(-24.0), deg_to_rad(35.0), 0.0)
+    camera_rig.rotation = Vector3(deg_to_rad(-29.0), deg_to_rad(45.0), 0.0)
     scene_root.add_child(camera_rig)
     world_camera = Camera3D.new()
     world_camera.name = "WorldCamera"
@@ -148,7 +148,13 @@ func _build_view() -> void:
     ground_mesh.size = Vector2(44, 44)
     ground.mesh = ground_mesh
     var ground_mat := StandardMaterial3D.new()
-    ground_mat.albedo_color = Color("#314b48") if world_id == "farm3d" else Color("#28243d")
+    match world_id:
+        "farm3d": ground_mat.albedo_color = Color("#456344")
+        "pizza3d": ground_mat.albedo_color = Color("#69463b")
+        "space3d": ground_mat.albedo_color = Color("#1d2548")
+        "park3d": ground_mat.albedo_color = Color("#48734d")
+        "robot3d": ground_mat.albedo_color = Color("#35465a")
+        _: ground_mat.albedo_color = Color("#28243d")
     ground_mat.roughness = 0.95
     ground.material_override = ground_mat
     scene_root.add_child(ground)
@@ -359,6 +365,7 @@ func _build_ui() -> void:
     panel.offset_bottom = 260 if world_id == "park3d" else 176
     add_child(panel)
     var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 2)
     panel.add_child(column)
 
     var top := HBoxContainer.new()
@@ -569,8 +576,8 @@ func _apply_camera() -> void:
     world_camera.look_at(camera_rig.global_position, Vector3.UP)
 
 func _reset_camera() -> void:
-    camera_rig.rotation = Vector3(deg_to_rad(-28.0), deg_to_rad(35.0), 0.0)
-    camera_distance = 24.0
+    camera_rig.rotation = Vector3(deg_to_rad(-29.0), deg_to_rad(45.0), 0.0)
+    camera_distance = 26.0
     _apply_camera()
 
 func _is_world_area(position: Vector2) -> bool:
