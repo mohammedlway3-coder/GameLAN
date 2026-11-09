@@ -15,7 +15,7 @@ Last updated: 2026-11-09
 
 ## Latest batch
 
-All 51 arcade catalogue entries now have first-pass dedicated gameplay rulesets, including the earlier 18 games and the remaining maze, reaction, memory, racing, platform, timing, trivia, and arcade-action entries. The source concepts involving weapons or wagering have been reworked as non-weapon, non-wager arcade challenges.
+All 51 arcade catalogue entries now have first-pass dedicated gameplay rulesets, including the earlier 18 games and the remaining maze, reaction, memory, racing, platform, timing, trivia, and arcade-action entries. A few source concepts have been simplified into age-appropriate arcade challenges.
 
 ## Source inventory
 
@@ -27,7 +27,7 @@ The uploaded HTML source identifies a catalogue of arcade minigames and five 3D 
 - [x] Arcade menu and game catalogue
 - [x] Five original 3D world entries
 - [x] ENet LAN host/join session manager
-- [x] Initial GDScript gameplay ports: Snake, Pong, Breakout, Flappy Flyer, Tic-Tac-Toe, Memory Match, Tap Rush, Number Sprint, Minesweeper, Connect Four, 2048, Lights Out, Slide Puzzle, Tower Stack, Dodge Rain, Fruit Catcher, Dino Runner, Whack-a-Mole
+- [x] First-pass GDScript gameplay rulesets for all 51 age-appropriate arcade minigames
 - [x] Native 3D tycoon framework with procedural structures, upgrades, passive income, saving and rebirth
 - [x] Local high-score saving
 - [x] Zoo Tycoon data pack copied into the project as a source mod asset
@@ -46,4 +46,4 @@ The uploaded HTML source identifies a catalogue of arcade minigames and five 3D 
 - [ ] Run Godot editor validation and two-device testing
 - [ ] Configure Android export preset, app icon, package ID and signing
 
-The game catalogue intentionally distinguishes between entries that are implemented and entries still in the porting queue. Do not treat the whole collection as converted until the checklist above is complete.
+All 51 minigames have first-pass playable implementations. The remaining arcade work is refinement and quality assurance, not filling blank porting-queue screens. Full feature parity, LAN synchronization, and Godot runtime validation are still outstanding.
