@@ -1,0 +1,39 @@
+{
+  "id": "friendly_party",
+  "name": "Friendly Party",
+  "version": "1.0",
+  "category": "minigame_pack",
+  "description": "Short local pass-and-play challenges for friends.",
+  "games": [
+    {
+      "game_id": "ttt",
+      "title": "Tic-Tac-Toe Best of Three",
+      "mode": "local_turns",
+      "wins_required": 2
+    },
+    {
+      "game_id": "connect",
+      "title": "Connect Four Match",
+      "mode": "local_turns",
+      "wins_required": 1
+    },
+    {
+      "game_id": "rps",
+      "title": "Rock Paper Scissors Cup",
+      "mode": "round_robin",
+      "rounds": 7
+    },
+    {
+      "game_id": "quiz",
+      "title": "Quiz Relay",
+      "mode": "team_score",
+      "questions": 10
+    },
+    {
+      "game_id": "stroop",
+      "title": "Color Clash Duel",
+      "mode": "alternating_turns",
+      "rounds": 12
+    }
+  ]
+}
