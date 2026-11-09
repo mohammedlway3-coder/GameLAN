@@ -19,7 +19,6 @@ var guest_restroom_need := 10.0
 var park_cleanliness := 90.0
 var mission_claimed := false
 var guest_spawn_timer := 0.0
-var guest_income_timer := 0.0
 var entry_fee := 5.0
 var service_counts: Array[int] = [0, 0, 0, 0, 0]
 var guest_nodes: Array[Dictionary] = []
@@ -233,8 +232,94 @@ func _add_building(index: int, at: Vector3) -> void:
     elif world_id == "park3d" and index == 1:
         mesh_instance.position.y = 1.1
     group.add_child(mesh_instance)
+    _add_world_details(group, index, box.size)
     group.scale = Vector3.ONE * (0.001 if owned[index] == 0 else 1.0 + minf(0.6, owned[index] * 0.05))
     group.name = "Building_%d" % index
+
+func _add_detail_piece(parent: Node3D, mesh: Mesh, at: Vector3, tint: Color, rotation_value: Vector3 = Vector3.ZERO) -> void:
+    var piece := MeshInstance3D.new()
+    piece.mesh = mesh
+    piece.position = at
+    piece.rotation_degrees = rotation_value
+    var material := StandardMaterial3D.new()
+    material.albedo_color = tint
+    material.metallic = 0.12
+    piece.material_override = material
+    parent.add_child(piece)
+
+func _add_world_details(parent: Node3D, index: int, base_size: Vector3) -> void:
+    var bright := Color("#ffb43a")
+    var pale := Color("#f4eeff")
+    if world_id == "pizza3d":
+        var oven := CylinderMesh.new()
+        oven.top_radius = 0.36
+        oven.bottom_radius = 0.42
+        oven.height = 0.9
+        _add_detail_piece(parent, oven, Vector3(0.0, 1.05, 0.65), Color("#e0473a"))
+        var chimney := CylinderMesh.new()
+        chimney.top_radius = 0.12
+        chimney.bottom_radius = 0.16
+        chimney.height = 0.9
+        _add_detail_piece(parent, chimney, Vector3(0.35, 1.65, -0.25), pale)
+        var sign_mesh := BoxMesh.new()
+        sign_mesh.size = Vector3(0.9, 0.35, 0.08)
+        _add_detail_piece(parent, sign_mesh, Vector3(0.0, base_size.y + 0.35, 0.68), bright)
+    elif world_id == "farm3d":
+        var roof_left := BoxMesh.new()
+        roof_left.size = Vector3(1.0, 0.16, 1.5)
+        _add_detail_piece(parent, roof_left, Vector3(-0.28, base_size.y + 0.28, 0.0), Color("#b84a36"), Vector3(0, 0, -28))
+        var roof_right := BoxMesh.new()
+        roof_right.size = Vector3(1.0, 0.16, 1.5)
+        _add_detail_piece(parent, roof_right, Vector3(0.28, base_size.y + 0.28, 0.0), Color("#b84a36"), Vector3(0, 0, 28))
+        var silo := CylinderMesh.new()
+        silo.top_radius = 0.32
+        silo.bottom_radius = 0.32
+        silo.height = 1.35
+        _add_detail_piece(parent, silo, Vector3(0.95, 0.8, -0.25), Color("#d8d2bc"))
+    elif world_id == "space3d":
+        var antenna := CylinderMesh.new()
+        antenna.top_radius = 0.045
+        antenna.bottom_radius = 0.07
+        antenna.height = 1.2
+        _add_detail_piece(parent, antenna, Vector3(0.0, base_size.y + 0.6, 0.0), pale)
+        var dome := SphereMesh.new()
+        dome.radius = 0.42
+        dome.height = 0.75
+        _add_detail_piece(parent, dome, Vector3(0.0, base_size.y + 0.25, 0.0), Color("#3df2ff"))
+    elif world_id == "park3d":
+        if index == 0:
+            var seat := BoxMesh.new()
+            seat.size = Vector3(0.75, 0.18, 0.35)
+            for seat_index in range(4):
+                var angle := TAU * float(seat_index) / 4.0
+                _add_detail_piece(parent, seat, Vector3(cos(angle) * 0.85, 1.0, sin(angle) * 0.85), bright, Vector3(0, -rad_to_deg(angle), 0))
+        elif index == 1:
+            var hub := CylinderMesh.new()
+            hub.top_radius = 0.2
+            hub.bottom_radius = 0.2
+            hub.height = 0.35
+            _add_detail_piece(parent, hub, Vector3(0.0, 1.1, 0.0), bright)
+        elif index == 2:
+            var rail := BoxMesh.new()
+            rail.size = Vector3(2.6, 0.12, 0.12)
+            _add_detail_piece(parent, rail, Vector3(0.0, 0.65, 0.0), Color("#ff6688"))
+        else:
+            var roof := PrismMesh.new()
+            roof.size = Vector3(1.6, 0.8, 1.6)
+            _add_detail_piece(parent, roof, Vector3(0.0, base_size.y + 0.4, 0.0), bright)
+    elif world_id == "robot3d":
+        var conveyor := BoxMesh.new()
+        conveyor.size = Vector3(2.0, 0.16, 0.55)
+        _add_detail_piece(parent, conveyor, Vector3(0.0, 0.22, 0.95), Color("#596579"))
+        var gear := CylinderMesh.new()
+        gear.top_radius = 0.35
+        gear.bottom_radius = 0.35
+        gear.height = 0.22
+        _add_detail_piece(parent, gear, Vector3(0.0, base_size.y + 0.15, -0.55), bright, Vector3(90, 0, 0))
+        var indicator := SphereMesh.new()
+        indicator.radius = 0.18
+        indicator.height = 0.36
+        _add_detail_piece(parent, indicator, Vector3(0.0, base_size.y + 0.55, 0.0), Color("#3df2ff"))
 
 func _build_ui() -> void:
     var panel := PanelContainer.new()
