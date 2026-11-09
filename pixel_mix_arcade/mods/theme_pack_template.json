@@ -1,0 +1,18 @@
+{
+  "id": "my_theme_collection",
+  "version": "1.0",
+  "themes": [
+    {
+      "id": "my_custom_theme",
+      "name": "My Custom Theme",
+      "description": "A color palette made by the community.",
+      "background": "#101827",
+      "panel": "#1d2a3d",
+      "accent": "#55d6be",
+      "secondary": "#ff7b89",
+      "highlight": "#ffd166",
+      "text": "#f4f7fb",
+      "muted": "#aab8c8"
+    }
+  ]
+}
