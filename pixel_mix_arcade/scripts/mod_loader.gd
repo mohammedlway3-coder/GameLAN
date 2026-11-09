@@ -193,7 +193,7 @@ func import_mod(source_path: String) -> Dictionary:
     var source := file.get_as_text()
     file.close()
     var parser := JSON.new()
-    if parser.parse(source) != OK or not parser.data is Dictionary:
+    if parser.parse(source) != OK or not (parser.data is Dictionary):
         return {"ok": false, "message": "The selected file is not a valid JSON mod."}
     var validation_error := validate_mod(parser.data)
     if validation_error != "":
