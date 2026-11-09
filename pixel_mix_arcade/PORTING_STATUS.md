@@ -27,7 +27,7 @@ The uploaded HTML source identifies a catalogue of arcade minigames and five 3D 
 - [x] Arcade menu and game catalogue
 - [x] Five original 3D world entries
 - [x] ENet LAN host/join session manager
-- [x] Initial GDScript gameplay ports: Snake, Pong, Breakout, Flappy Flyer, Tic-Tac-Toe, Memory Match, Tap Rush, Number Sprint, Minesweeper, Connect Four, 2048, Lights Out, Slide Puzzle, Tower Stack
+- [x] Initial GDScript gameplay ports: Snake, Pong, Breakout, Flappy Flyer, Tic-Tac-Toe, Memory Match, Tap Rush, Number Sprint, Minesweeper, Connect Four, 2048, Lights Out, Slide Puzzle, Tower Stack, Dodge Rain, Fruit Catcher, Dino Runner, Whack-a-Mole
 - [x] Native 3D tycoon framework with procedural structures, upgrades, passive income, saving and rebirth
 - [x] Local high-score saving
 - [x] Zoo Tycoon data pack copied into the project as a source mod asset
