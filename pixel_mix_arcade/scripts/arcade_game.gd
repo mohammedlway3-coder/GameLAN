@@ -310,11 +310,13 @@ func _step_dodge(delta: float) -> void:
         spawn_timer = 0.0
         falling_items.append(Vector2(rng.randf_range(35.0, W - 35.0), 80.0))
     for i in range(falling_items.size() - 1, -1, -1):
-        falling_items[i].y += 250.0 * delta
-        if falling_items[i].y > H + 20.0:
+        var drop: Vector2 = falling_items[i]
+        drop.y += 250.0 * delta
+        falling_items[i] = drop
+        if drop.y > H + 20.0:
             falling_items.remove_at(i)
             score += 1
-        elif falling_items[i].distance_to(Vector2(catcher_x, 475.0)) < 34.0:
+        elif drop.distance_to(Vector2(catcher_x, 475.0)) < 34.0:
             _finish("Caught by a rain drop!")
             return
 
@@ -324,11 +326,13 @@ func _step_fruit(delta: float) -> void:
         spawn_timer = 0.0
         falling_items.append(Vector2(rng.randf_range(40.0, W - 40.0), 75.0))
     for i in range(falling_items.size() - 1, -1, -1):
-        falling_items[i].y += 205.0 * delta
-        if falling_items[i].y >= 465.0 and absf(falling_items[i].x - catcher_x) < 62.0:
+        var fruit_item: Vector2 = falling_items[i]
+        fruit_item.y += 205.0 * delta
+        falling_items[i] = fruit_item
+        if fruit_item.y >= 465.0 and absf(fruit_item.x - catcher_x) < 62.0:
             falling_items.remove_at(i)
             score += 10
-        elif falling_items[i].y > H:
+        elif fruit_item.y > H:
             falling_items.remove_at(i)
             missed_items += 1
             if missed_items >= 5:
@@ -543,6 +547,8 @@ func _handle_tap(pos: Vector2) -> void:
     match game_id:
         "flappy":
             flappy_v = -270
+        "dodge", "fruit":
+            pass
         "dino":
             if runner_y >= 459.0: runner_velocity = -520.0
         "whack":
@@ -574,7 +580,7 @@ func _handle_tap(pos: Vector2) -> void:
             _tap_memory(x, y)
         "numtap":
             _tap_number(x, y)
-        "aim", "balloons", "duck", "whack", "wbomb":
+        "aim", "balloons", "duck", "wbomb":
             score += 1
         "rps", "quiz", "hilo", "mathq", "power", "draw", "stroop", "slots":
             score += 1
