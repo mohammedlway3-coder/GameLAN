@@ -43,6 +43,14 @@ var connect_cells: Array[int] = []
 var tile_2048: Array[int] = []
 var game_over := false
 var swipe_start := Vector2.ZERO
+var lights_cells: Array[int] = []
+var lights_moves := 0
+var slide_cells: Array[int] = []
+var slide_blank := 15
+var stack_blocks: Array[Rect2] = []
+var stack_x := 0.0
+var stack_width := 300.0
+var stack_dir := 1.0
 
 func _ready() -> void:
     rng.randomize()
@@ -153,6 +161,16 @@ func _reset_game() -> void:
         for i in range(16): tile_2048.append(0)
         _spawn_2048()
         _spawn_2048()
+    elif game_id == "lights":
+        _init_lights()
+    elif game_id == "slide":
+        _init_slide()
+    elif game_id == "stack":
+        stack_blocks.clear()
+        stack_blocks.append(Rect2(300, H - 50, 300, 30))
+        stack_width = 300
+        stack_x = 0
+        stack_dir = 1
     queue_redraw()
 
 func _set_pipe_pair(index: int, x: float) -> void:
@@ -202,6 +220,14 @@ func _process(delta: float) -> void:
             pass
         "2048":
             pass
+        "stack":
+            stack_x += stack_dir * (190.0 + float(stack_blocks.size()) * 8.0) * delta
+            if stack_x < 0:
+                stack_x = 0
+                stack_dir = 1
+            if stack_x + stack_width > W:
+                stack_x = W - stack_width
+                stack_dir = -1
         _:
             pass
     queue_redraw()
@@ -426,6 +452,87 @@ func _tap_number(x: float, y: float) -> void:
         score += 5
         if next_number > 16: _finish("Perfect sequence!")
 
+func _init_lights() -> void:
+    lights_cells.clear()
+    lights_moves = 0
+    for i in range(25): lights_cells.append(0)
+    for n in range(14):
+        var idx := rng.randi_range(0, 24)
+        _toggle_light(idx)
+
+func _toggle_light(idx: int) -> void:
+    var x := idx % 5
+    var y := int(idx / 5)
+    var offsets := [Vector2i.ZERO, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+    for offset in offsets:
+        var nx := x + offset.x
+        var ny := y + offset.y
+        if nx >= 0 and nx < 5 and ny >= 0 and ny < 5:
+            var target := ny * 5 + nx
+            lights_cells[target] = 1 - lights_cells[target]
+
+func _tap_lights(x: float, y: float) -> void:
+    var col := int(floor((x - 75.0) / 150.0))
+    var row := int(floor((y - 95.0) / 82.0))
+    if col < 0 or col >= 5 or row < 0 or row >= 5: return
+    _toggle_light(row * 5 + col)
+    lights_moves += 1
+    var all_off := true
+    for value in lights_cells:
+        if value == 1: all_off = false
+    if all_off:
+        score = max(10, 300 - lights_moves * 5)
+        _finish("All lights out in %d moves!" % lights_moves)
+
+func _init_slide() -> void:
+    slide_cells.clear()
+    for i in range(1, 16): slide_cells.append(i)
+    slide_cells.append(0)
+    slide_blank = 15
+    for n in range(220):
+        var options: Array[int] = []
+        var x := slide_blank % 4
+        var y := int(slide_blank / 4)
+        if x > 0: options.append(slide_blank - 1)
+        if x < 3: options.append(slide_blank + 1)
+        if y > 0: options.append(slide_blank - 4)
+        if y < 3: options.append(slide_blank + 4)
+        var chosen: int = options[rng.randi_range(0, options.size() - 1)]
+        slide_cells[slide_blank] = slide_cells[chosen]
+        slide_cells[chosen] = 0
+        slide_blank = chosen
+
+func _tap_slide(x: float, y: float) -> void:
+    var col := int(floor((x - 40.0) / 205.0))
+    var row := int(floor((y - 95.0) / 105.0))
+    if col < 0 or col >= 4 or row < 0 or row >= 4: return
+    var idx := row * 4 + col
+    var distance := absf(float(idx % 4 - slide_blank % 4)) + absf(float(int(idx / 4) - int(slide_blank / 4)))
+    if distance != 1: return
+    slide_cells[slide_blank] = slide_cells[idx]
+    slide_cells[idx] = 0
+    slide_blank = idx
+    score += 1
+    var solved := true
+    for i in range(15):
+        if slide_cells[i] != i + 1: solved = false
+    if solved and slide_cells[15] == 0: _finish("Puzzle solved!")
+
+func _drop_stack() -> void:
+    if stack_blocks.is_empty(): return
+    var previous: Rect2 = stack_blocks[stack_blocks.size() - 1]
+    var left_edge := maxf(stack_x, previous.position.x)
+    var right_edge := minf(stack_x + stack_width, previous.position.x + previous.size.x)
+    if right_edge - left_edge <= 0:
+        _finish("Tower fell at height %d!" % (stack_blocks.size() - 1))
+        return
+    stack_width = right_edge - left_edge
+    stack_x = left_edge
+    stack_blocks.append(Rect2(stack_x, H - 50 - float(stack_blocks.size()) * 30, stack_width, 26))
+    score = stack_blocks.size() - 1
+    if stack_width < 18:
+        _finish("Amazing tower! Height %d" % score)
+
 func _init_mines() -> void:
     for i in range(100):
         mine_cells.append(false)
@@ -638,6 +745,29 @@ func _draw() -> void:
                     if token == 1: draw_circle(Vector2(105 + col * 115, 145 + row * 65), 21, Color("#ffb43a"))
                     elif token == 2: draw_circle(Vector2(105 + col * 115, 145 + row * 65), 21, Color("#ff2e88"))
             draw_string(ThemeDB.fallback_font, Vector2(300, 535), "Tap a column. Four in a row wins.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+        "lights":
+            for i in range(25):
+                var light_rect := Rect2((i % 5) * 150 + 75, (i / 5) * 82 + 95, 138, 70)
+                draw_rect(light_rect, Color("#ffd65a") if lights_cells[i] == 1 else Color("#1b2a46"), true)
+                draw_rect(light_rect, Color("#3df2ff"), false, 2)
+            draw_string(ThemeDB.fallback_font, Vector2(20, 535), "Moves: %d · Turn every light off." % lights_moves, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+        "slide":
+            for i in range(16):
+                var slide_rect := Rect2((i % 4) * 205 + 40, (i / 4) * 105 + 95, 190, 92)
+                if slide_cells[i] != 0:
+                    draw_rect(slide_rect, Color("#3b5bd6"), true)
+                    draw_string(ThemeDB.fallback_font, slide_rect.position + Vector2(0, 60), str(slide_cells[i]), HORIZONTAL_ALIGNMENT_CENTER, 190, 34, Color.WHITE)
+                else:
+                    draw_rect(slide_rect, Color("#101020"), true)
+            draw_string(ThemeDB.fallback_font, Vector2(20, 535), "Slide tiles into order, with the empty space last.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+        "stack":
+            for i in range(stack_blocks.size()):
+                var block: Rect2 = stack_blocks[i]
+                draw_rect(block, Color.from_hsv(float(i) * 0.08, 0.8, 1.0), true)
+            var y_stack := H - 50 - float(stack_blocks.size()) * 30
+            draw_rect(Rect2(stack_x, y_stack, stack_width, 26), Color("#ffffff"), true)
+            draw_string(ThemeDB.fallback_font, Vector2(20, 40), "HEIGHT  %d" % (stack_blocks.size() - 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("#ffb43a"))
+            draw_string(ThemeDB.fallback_font, Vector2(20, 535), "Tap to drop the moving block. Keep the overlap.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
         "2048":
             for i in range(16):
                 var value: int = tile_2048[i]
