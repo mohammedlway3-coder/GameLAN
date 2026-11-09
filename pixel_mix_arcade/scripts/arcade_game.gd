@@ -1504,9 +1504,10 @@ func _draw_extended() -> void:
             draw_string(ThemeDB.fallback_font, Vector2(585, 465), "HIGHER", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color.WHITE)
         "rps":
             var choices := ["ROCK", "PAPER", "SCISSORS"]
+            var choice_colors: Array[Color] = [Color("#ffb43a"), Color("#3df2ff"), Color("#ff2e88")]
             for i in range(3):
                 var rect := Rect2(25 + i * 295, 230, 270, 145)
-                draw_rect(rect, [Color("#ffb43a"), Color("#3df2ff"), Color("#ff2e88")][i], true)
+                draw_rect(rect, choice_colors[i], true)
                 draw_string(ThemeDB.fallback_font, rect.position + Vector2(38, 82), choices[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("#211536"))
             draw_string(ThemeDB.fallback_font, Vector2(270, 435), "You: %d  •  CPU: %d" % [score, tap_count], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
             draw_string(ThemeDB.fallback_font, Vector2(300, 490), message, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#ffb43a"))
@@ -1533,11 +1534,12 @@ func _draw_extended() -> void:
             draw_string(ThemeDB.fallback_font, Vector2(300, 220), "$%.1f" % park_cash, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color.WHITE)
             draw_string(ThemeDB.fallback_font, Vector2(300, 275), "$%.1f / sec" % park_income, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, accent)
             var prices: Array[float] = [20.0, 120.0, 650.0]
+            var upgrade_names: Array[String] = ["OVEN", "DELIVERY", "FACTORY"]
             for i in range(3):
                 var price: float = prices[i] * pow(1.8, park_upgrades[i])
                 var rect := Rect2(25 + i * 295, 370, 270, 115)
                 draw_rect(rect, Color("#35204d"), true)
-                draw_string(ThemeDB.fallback_font, rect.position + Vector2(16, 38), ["OVEN", "DELIVERY", "FACTORY"][i], HORIZONTAL_ALIGNMENT_LEFT, -1, 23, Color.WHITE)
+                draw_string(ThemeDB.fallback_font, rect.position + Vector2(16, 38), upgrade_names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 23, Color.WHITE)
                 draw_string(ThemeDB.fallback_font, rect.position + Vector2(16, 78), "$%.0f  •  Owned %d" % [price, park_upgrades[i]], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#ffb43a"))
             draw_string(ThemeDB.fallback_font, Vector2(300, 325), "Tap the counter to serve. Buy upgrades below.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
         "frog":
