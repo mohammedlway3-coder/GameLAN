@@ -211,6 +211,12 @@ func _build_ui() -> void:
 func _cost(index: int) -> float:
     return 25.0 * pow(1.65, owned[index]) * pow(2.0, rebirths)
 
+func _total_owned() -> int:
+    var total := 0
+    for count in owned:
+        total += count
+    return total
+
 func _income_per_second() -> float:
     var total := 0.0
     for i in range(6):
