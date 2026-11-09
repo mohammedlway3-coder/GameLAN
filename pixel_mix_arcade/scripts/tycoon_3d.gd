@@ -17,6 +17,10 @@ var world_camera: Camera3D
 var camera_distance := 22.0
 var camera_dragging := false
 var last_pointer := Vector2.ZERO
+var active_touches: Dictionary = {}
+var pinch_distance := 0.0
+var upgrade_labels: Array[Label] = []
+var upgrade_buttons: Array[Button] = []
 var cash_label: Label
 var income_label: Label
 var upgrade_list: VBoxContainer
@@ -85,7 +89,7 @@ func _build_view() -> void:
     camera_rig = Node3D.new()
     camera_rig.name = "CameraRig"
     camera_rig.position = Vector3(0, 0.8, 0)
-    camera_rig.rotation = Vector3(deg_to_rad(-8.0), deg_to_rad(35.0), 0.0)
+    camera_rig.rotation = Vector3(deg_to_rad(-24.0), deg_to_rad(35.0), 0.0)
     scene_root.add_child(camera_rig)
     world_camera = Camera3D.new()
     world_camera.name = "WorldCamera"
@@ -192,16 +196,6 @@ func _build_ui() -> void:
     tap_button.custom_minimum_size = Vector2(170, 46)
     tap_button.pressed.connect(_tap_income)
     buttons.add_child(tap_button)
-    var zoom_out := Button.new()
-    zoom_out.text = "−"
-    zoom_out.custom_minimum_size = Vector2(46, 46)
-    zoom_out.pressed.connect(func(): _change_zoom(2.0))
-    buttons.add_child(zoom_out)
-    var zoom_in := Button.new()
-    zoom_in.text = "+"
-    zoom_in.custom_minimum_size = Vector2(46, 46)
-    zoom_in.pressed.connect(func(): _change_zoom(-2.0))
-    buttons.add_child(zoom_in)
     rebirth_button = Button.new()
     rebirth_button.text = "REBIRTH"
     rebirth_button.pressed.connect(_rebirth)
@@ -220,15 +214,19 @@ func _build_ui() -> void:
     upgrade_list = VBoxContainer.new()
     upgrade_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     scroll.add_child(upgrade_list)
+    upgrade_labels.clear()
+    upgrade_buttons.clear()
     for i in range(6):
         var row := HBoxContainer.new()
         upgrade_list.add_child(row)
         var label := Label.new()
         label.text = "%s  •  Owned: %d" % [world_data.buildings[i], owned[i]]
+        upgrade_labels.append(label)
         label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         row.add_child(label)
         var buy := Button.new()
-        buy.text = "BUY  $%s" % _format(_cost(i))
+        buy.text = "BUY  %s%s" % [world_data.get("currency", "$"), _format(_cost(i))]
+        upgrade_buttons.append(buy)
         buy.pressed.connect(_buy.bind(i))
         row.add_child(buy)
 
@@ -296,14 +294,38 @@ func _is_world_area(position: Vector2) -> bool:
 
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventScreenTouch:
-        if event.pressed and _is_world_area(event.position):
-            camera_dragging = true
-            last_pointer = event.position
-        elif not event.pressed:
-            camera_dragging = false
-    elif event is InputEventScreenDrag and camera_dragging:
-        _orbit_camera(event.position - last_pointer)
-        last_pointer = event.position
+        var touch_id: int = event.index
+        if event.pressed:
+            if _is_world_area(event.position):
+                active_touches[touch_id] = event.position
+                if active_touches.size() == 1:
+                    camera_dragging = true
+                    last_pointer = event.position
+                elif active_touches.size() == 2:
+                    var points: Array = active_touches.values()
+                    pinch_distance = points[0].distance_to(points[1])
+                    camera_dragging = false
+        else:
+            active_touches.erase(touch_id)
+            camera_dragging = active_touches.size() == 1
+            if camera_dragging:
+                var remaining: Array = active_touches.values()
+                last_pointer = remaining[0]
+            else:
+                pinch_distance = 0.0
+    elif event is InputEventScreenDrag:
+        if active_touches.has(event.index):
+            var old_distance: float = pinch_distance
+            active_touches[event.index] = event.position
+            if active_touches.size() >= 2:
+                var points: Array = active_touches.values()
+                var new_distance: float = points[0].distance_to(points[1])
+                if old_distance > 0.0:
+                    _change_zoom((old_distance - new_distance) * 0.035)
+                pinch_distance = new_distance
+            else:
+                _orbit_camera(event.position - last_pointer)
+                last_pointer = event.position
     elif event is InputEventMouseButton:
         if event.button_index == MOUSE_BUTTON_LEFT:
             if event.pressed and _is_world_area(event.position):
@@ -315,15 +337,15 @@ func _unhandled_input(event: InputEvent) -> void:
             _change_zoom(-1.5)
         elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
             _change_zoom(1.5)
-    elif event is InputEventMouseMotion and camera_dragging:
+    elif event is InputEventMouseMotion and camera_dragging and active_touches.is_empty():
         _orbit_camera(event.position - last_pointer)
         last_pointer = event.position
 
 func _orbit_camera(movement: Vector2) -> void:
     if not is_instance_valid(camera_rig):
         return
-    camera_rig.rotation.y -= movement.x * 0.008
-    camera_rig.rotation.x = clampf(camera_rig.rotation.x - movement.y * 0.005, deg_to_rad(-35.0), deg_to_rad(12.0))
+    camera_rig.rotation.y -= movement.x * 0.009
+    camera_rig.rotation.x = clampf(camera_rig.rotation.x - movement.y * 0.007, deg_to_rad(-55.0), deg_to_rad(18.0))
 
 func _process(delta: float) -> void:
     if is_instance_valid(world_view) and size.x > 1.0 and size.y > 1.0:
@@ -344,7 +366,12 @@ func _refresh_ui() -> void:
         return
     cash_label.text = "%s%s    •    Rebirths: %d" % [world_data.get("currency", "$"), _format(cash), rebirths]
     income_label.text = "Income: %s%.1f / sec    •    Lifetime earned: %s" % [world_data.get("currency", "$"), _income_per_second(), _format(lifetime)]
-    rebirth_button.text = "REBIRTH (need %s)" % _format(2000.0 * pow(5.0, rebirths) )
+    rebirth_button.text = "REBIRTH (need %s%s)" % [world_data.get("currency", "$"), _format(2000.0 * pow(5.0, rebirths))]
+    rebirth_button.disabled = lifetime < 2000.0 * pow(5.0, rebirths)
+    for i in range(mini(6, upgrade_labels.size())):
+        upgrade_labels[i].text = "%s  •  Owned: %d" % [world_data.buildings[i], owned[i]]
+        upgrade_buttons[i].text = "BUY  %s%s" % [world_data.get("currency", "$"), _format(_cost(i))]
+        upgrade_buttons[i].disabled = cash < _cost(i)
 
 func _format(value: float) -> String:
     if value >= 1000000:
