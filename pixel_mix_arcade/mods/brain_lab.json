@@ -1,0 +1,44 @@
+{
+  "id": "brain_lab",
+  "name": "Brain Lab",
+  "version": "1.0",
+  "category": "minigame_pack",
+  "description": "Memory, logic, and number challenges.",
+  "games": [
+    {
+      "game_id": "memory",
+      "title": "Memory Marathon",
+      "mode": "pair_match",
+      "pair_count": 10,
+      "difficulty": "hard"
+    },
+    {
+      "game_id": "simon",
+      "title": "Long Sequence",
+      "mode": "sequence_recall",
+      "start_length": 4,
+      "difficulty": "normal"
+    },
+    {
+      "game_id": "2048",
+      "title": "2048 Sprint",
+      "mode": "score_target",
+      "target_tile": 512,
+      "difficulty": "normal"
+    },
+    {
+      "game_id": "lights",
+      "title": "Lights Out Plus",
+      "mode": "clear_grid",
+      "grid_size": 5,
+      "difficulty": "hard"
+    },
+    {
+      "game_id": "mathq",
+      "title": "Math Ladder",
+      "mode": "streak_quiz",
+      "target_streak": 12,
+      "difficulty": "normal"
+    }
+  ]
+}
