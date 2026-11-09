@@ -295,6 +295,8 @@ func _step_snake(delta: float) -> void:
         snake.pop_back()
 
 func _step_pong(delta: float) -> void:
+    paddle_y = clampf(paddle_y, 130.0, H - 66.0)
+    cpu_y = clampf(cpu_y, 130.0, H - 66.0)
     var radius := 12.0
     var previous := ball
     ball += ball_velocity * delta
@@ -325,6 +327,7 @@ func _step_pong(delta: float) -> void:
         ball_velocity = Vector2(-260, rng.randf_range(-170, 170))
 
 func _step_breakout(delta: float) -> void:
+    paddle_x = clampf(paddle_x, 65.0, W - 65.0)
     var radius := 10.0
     var previous := ball
     ball += ball_velocity * delta
@@ -345,6 +348,7 @@ func _step_breakout(delta: float) -> void:
         ball_velocity.y = -absf(ball_velocity.y)
         ball_velocity.x += (ball.x - paddle_x) * 1.4
         score += 1
+        ball_rect = Rect2(ball - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)
     if ball.y - radius > H:
         _finish("Ball lost!")
         return
