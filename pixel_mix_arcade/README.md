@@ -53,3 +53,11 @@ The project uses Godot's Compatibility renderer, but an Android export preset, p
 4. Port data-only mod packs and themes, with validation.
 5. Add and test game-specific LAN synchronization for every supported multiplayer mode.
 6. Run Godot editor validation and two-device LAN tests, then configure Android APK export.
+
+
+## Latest 3D and arcade update
+
+- 3D worlds now use one-finger drag to orbit and two-finger pinch to zoom; mouse drag and wheel remain available on desktop.
+- Tycoon upgrade rows refresh their owned counts and prices, purchase buttons update affordability, and rebirth requirements refresh as cash/lifetime earnings change.
+- Four additional minigames now have dedicated first-pass gameplay: Dodge Rain, Fruit Catcher, Dino Runner, and Whack-a-Mole.
+- These additions are source-level changes; run the project in Godot on the target tablet to validate touch behavior and runtime parsing.
