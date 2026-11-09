@@ -49,6 +49,7 @@ var mission_label: Label
 var mission_button: Button
 var service_buttons: Array[Button] = []
 var service_labels: Array[Label] = []
+var service_visuals: Array[Node3D] = []
 var camera_reset_button: Button
 
 func _ready() -> void:
@@ -192,6 +193,9 @@ func _build_view() -> void:
         marker.position = Vector3(cos(angle) * 5.0, 0.2, sin(angle) * 5.0)
         scene_root.add_child(marker)
         _add_building(i, marker.position + Vector3(0, 0.5, 0))
+    for service_index in range(5):
+        for ordinal in range(service_counts[service_index]):
+            _add_service_building(service_index, ordinal)
     _rebuild_guest_visuals()
 
 func _add_building(index: int, at: Vector3) -> void:
@@ -320,6 +324,31 @@ func _add_world_details(parent: Node3D, index: int, base_size: Vector3) -> void:
         indicator.radius = 0.18
         indicator.height = 0.36
         _add_detail_piece(parent, indicator, Vector3(0.0, base_size.y + 0.55, 0.0), Color("#3df2ff"))
+
+func _add_service_building(index: int, ordinal: int) -> void:
+    if world_id != "park3d" or not is_instance_valid(scene_root):
+        return
+    var service := Node3D.new()
+    var angle := TAU * float(index * 7 + ordinal * 2 + 1) / 18.0
+    service.position = Vector3(cos(angle) * 9.0, 0.0, sin(angle) * 9.0)
+    scene_root.add_child(service)
+    var colors := [Color("#e0473a"), Color("#3d9be9"), Color("#f4eeff"), Color("#ffb43a"), Color("#7a8b9d")]
+    var booth := BoxMesh.new()
+    booth.size = Vector3(1.35, 1.25, 1.1)
+    _add_detail_piece(service, booth, Vector3(0, 0.65, 0), colors[index])
+    var canopy := BoxMesh.new()
+    canopy.size = Vector3(1.6, 0.18, 1.35)
+    _add_detail_piece(service, canopy, Vector3(0, 1.35, 0), colors[index].lightened(0.25))
+    var sign := BoxMesh.new()
+    sign.size = Vector3(0.7, 0.35, 0.08)
+    _add_detail_piece(service, sign, Vector3(0, 0.85, 0.58), Color("#211536"))
+    service_visuals.append(service)
+
+func _clear_service_visuals() -> void:
+    for node in service_visuals:
+        if is_instance_valid(node):
+            node.queue_free()
+    service_visuals.clear()
 
 func _build_ui() -> void:
     var panel := PanelContainer.new()
@@ -471,6 +500,7 @@ func _buy_service(index: int) -> void:
         return
     cash -= price
     service_counts[index] += 1
+    _add_service_building(index, service_counts[index] - 1)
     _add_xp(12.0)
     _refresh_ui()
     _save()
@@ -519,6 +549,7 @@ func _rebirth() -> void:
     lifetime = 0
     owned = [0, 0, 0, 0, 0, 0]
     service_counts = [0, 0, 0, 0, 0]
+    _clear_service_visuals()
     _rebuild_guest_visuals()
     for i in range(6):
         var group := scene_root.get_node_or_null("Building_%d" % i) as Node3D
