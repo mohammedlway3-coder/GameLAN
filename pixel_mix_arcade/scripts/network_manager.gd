@@ -105,7 +105,6 @@ func send_game_event(event_name: String, payload: Dictionary = {}) -> void:
     if not is_in_room():
         return
     if multiplayer.is_server():
-        _relay_game_event(1, event_name, payload)
         _relay_game_event.rpc(1, event_name, payload)
     else:
         _submit_game_event.rpc_id(1, event_name, payload)
