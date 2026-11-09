@@ -163,6 +163,8 @@ func validate_mod(data: Dictionary) -> String:
             for key in ["id", "name", "background", "panel", "accent", "secondary", "highlight", "text", "muted"]:
                 if not theme_variant.has(key):
                     return "A theme is missing '%s'." % key
+            if not _valid_id(str(theme_variant.id)):
+                return "Theme IDs must use lowercase letters, numbers, or underscores."
             for key in ["background", "panel", "accent", "secondary", "highlight", "text", "muted"]:
                 if not _valid_color(str(theme_variant[key])):
                     return "A theme contains an invalid color."
@@ -229,7 +231,10 @@ func get_minigame_cards() -> Array[Dictionary]:
     return result
 
 func get_themes() -> Array[Dictionary]:
-    return themes.duplicate(true)
+    var result: Array[Dictionary] = []
+    for theme in themes:
+        result.append(theme.duplicate(true))
+    return result
 
 func get_theme(theme_id: String) -> Dictionary:
     for theme in themes:
@@ -238,7 +243,7 @@ func get_theme(theme_id: String) -> Dictionary:
     return _fallback_theme()
 
 func set_active_theme(theme_id: String) -> void:
-    if get_theme(theme_id).is_empty():
+    if not _theme_exists(theme_id):
         return
     active_theme_id = theme_id
     var config := ConfigFile.new()
@@ -249,8 +254,14 @@ func _load_theme_preference() -> void:
     var config := ConfigFile.new()
     if config.load("user://pixel_mix_settings.cfg") == OK:
         var saved := str(config.get_value("appearance", "theme_id", "neon_arcade"))
-        if not get_theme(saved).is_empty():
+        if _theme_exists(saved):
             active_theme_id = saved
+
+func _theme_exists(wanted: String) -> bool:
+    for theme in themes:
+        if str(theme.get("id", "")) == wanted:
+            return true
+    return false
 
 func _has_id(items: Array, wanted: String) -> bool:
     for item in items:
