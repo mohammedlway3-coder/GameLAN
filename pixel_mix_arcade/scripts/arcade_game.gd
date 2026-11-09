@@ -61,6 +61,43 @@ var obstacle_x := 980.0
 var mole_index := 0
 var mole_timer := 0.0
 var mole_hits := 0
+var entities: Array[Dictionary] = []
+var player_pos := Vector2(450.0, 470.0)
+var player_velocity := Vector2.ZERO
+var world_clock := 0.0
+var spawn_clock := 0.0
+var move_clock := 0.0
+var lane := 1
+var pac_pos := Vector2i(1, 1)
+var pac_dir := Vector2i.ZERO
+var pac_ghosts: Array[Vector2i] = []
+var pac_dots: Array[bool] = []
+var maze_width := 18
+var maze_height := 10
+var maze_walls: Array[bool] = []
+var sequence: Array[int] = []
+var sequence_step := 0
+var sequence_show_index := -1
+var sequence_show_timer := 0.0
+var sequence_input := false
+var question_text := ""
+var question_options: Array[String] = []
+var question_answer := 0
+var question_timer := 0.0
+var question_round := 0
+var card_value := 7
+var draw_wait := 0.0
+var draw_go := false
+var draw_started := 0.0
+var target_index := 0
+var target_color := 0
+var target_value := 0
+var score_multiplier := 1.0
+var lander_fuel := 100.0
+var lander_speed := 0.0
+var park_cash := 0.0
+var park_income := 0.0
+var park_upgrades: Array[int] = [0, 0, 0]
 
 func _ready() -> void:
     rng.randomize()
@@ -150,6 +187,41 @@ func _reset_game() -> void:
     snake_accum = 0.0
     swipe_start = Vector2.ZERO
     falling_items.clear()
+    entities.clear()
+    player_pos = Vector2(W / 2.0, H - 70.0)
+    player_velocity = Vector2.ZERO
+    world_clock = 0.0
+    spawn_clock = 0.0
+    move_clock = 0.0
+    lane = 1
+    pac_pos = Vector2i(1, 1)
+    pac_dir = Vector2i.ZERO
+    pac_ghosts = [Vector2i(maze_width - 2, maze_height - 2), Vector2i(maze_width - 2, 1)]
+    maze_walls.clear()
+    pac_dots.clear()
+    sequence.clear()
+    sequence_step = 0
+    sequence_show_index = -1
+    sequence_show_timer = 0.0
+    sequence_input = false
+    question_text = ""
+    question_options.clear()
+    question_answer = 0
+    question_timer = 0.0
+    question_round = 0
+    card_value = rng.randi_range(2, 14)
+    draw_wait = rng.randf_range(1.2, 3.2)
+    draw_go = false
+    draw_started = 0.0
+    target_index = 0
+    target_color = rng.randi_range(0, 3)
+    target_value = 0
+    score_multiplier = 1.0
+    lander_fuel = 100.0
+    lander_speed = 0.0
+    park_cash = 0.0
+    park_income = 0.0
+    park_upgrades = [0, 0, 0]
     spawn_timer = 0.0
     catcher_x = W / 2.0
     missed_items = 0
@@ -221,6 +293,7 @@ func _reset_game() -> void:
         stack_width = 300
         stack_x = 0
         stack_dir = 1
+    _init_extended_game()
     queue_redraw()
 
 func _set_pipe_pair(index: int, x: float) -> void:
@@ -301,7 +374,7 @@ func _process(delta: float) -> void:
             if elapsed >= 30.0:
                 _finish("Time! You hit %d moles." % mole_hits)
         _:
-            pass
+            _step_extended(delta)
     queue_redraw()
 
 func _step_dodge(delta: float) -> void:
