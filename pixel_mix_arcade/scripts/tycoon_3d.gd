@@ -691,7 +691,7 @@ func _refresh_ui() -> void:
         upgrade_labels[i].text = "%s  •  Owned: %d" % [world_data.buildings[i], owned[i]]
         upgrade_buttons[i].text = "BUY  %s%s" % [world_data.get("currency", "$"), _format(_cost(i))]
         upgrade_buttons[i].disabled = cash < _cost(i) or level < unlock_levels[i]
-        if level < [1, 2, 3, 4, 6, 8][i]:
+        if level < unlock_levels[i]:
             upgrade_buttons[i].text = "UNLOCK AT LV %d" % unlock_levels[i]
     if world_id == "park3d":
         var service_names: Array[String] = ["Food Stall", "Drink Stall", "Restroom", "Bench", "Trash Can"]
