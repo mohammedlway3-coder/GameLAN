@@ -379,13 +379,17 @@ func _handle_tap(pos: Vector2) -> void:
             _tap_connect(x, y)
         "2048":
             pass
+        "lights":
+            _tap_lights(x, y)
+        "slide":
+            _tap_slide(x, y)
+        "stack":
+            _drop_stack()
         "memory":
             _tap_memory(x, y)
         "numtap":
             _tap_number(x, y)
         "aim", "balloons", "duck", "whack", "wbomb":
-            score += 1
-        "lights":
             score += 1
         "rps", "quiz", "hilo", "mathq", "power", "draw", "stroop", "slots":
             score += 1
