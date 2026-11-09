@@ -245,7 +245,7 @@ func _rebirth() -> void:
     lifetime = 0
     owned = [0, 0, 0, 0, 0, 0]
     for i in range(6):
-        var group := scene_root.get_node_or_null("Building_%d" % i)
+        var group := scene_root.get_node_or_null("Building_%d" % i) as Node3D
         if group:
             group.scale = Vector3.ONE * 0.001
     _refresh_ui()
