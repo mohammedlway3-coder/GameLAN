@@ -137,6 +137,8 @@ func _save_best() -> void:
 func _reset_game() -> void:
     score = 0
     elapsed = 0.0
+    snake_accum = 0.0
+    swipe_start = Vector2.ZERO
     state = "playing"
     game_over = false
     message = ""
