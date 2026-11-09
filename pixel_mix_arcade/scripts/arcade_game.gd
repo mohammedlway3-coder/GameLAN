@@ -765,6 +765,8 @@ func _tap_extended(x: float, y: float) -> void:
                 question_text = "CARD  %d" % card_value
             elif next_card == card_value:
                 score += 5
+                card_value = next_card
+                question_text = "CARD  %d" % card_value
             else:
                 _finish("Next card was %d. Score: %d" % [next_card, score])
         "draw":
