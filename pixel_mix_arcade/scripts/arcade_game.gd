@@ -84,6 +84,11 @@ var question_text := ""
 var question_options: Array[String] = []
 var question_answer := 0
 var question_timer := 0.0
+var question_transition_timer := 0.0
+var question_waiting_for_release := false
+var pointer_down := false
+var active_touch_index := -1
+var active_pointer_is_touch := false
 var question_round := 0
 var card_value := 7
 var draw_wait := 0.0
@@ -208,6 +213,11 @@ func _reset_game() -> void:
     question_options.clear()
     question_answer = 0
     question_timer = 0.0
+    question_transition_timer = 0.0
+    question_waiting_for_release = false
+    pointer_down = false
+    active_touch_index = -1
+    active_pointer_is_touch = false
     question_round = 0
     card_value = rng.randi_range(2, 14)
     draw_wait = rng.randf_range(1.2, 3.2)
@@ -467,6 +477,8 @@ func _spawn_extended_entity() -> void:
     entities.append({"kind":kind, "pos":pos, "vel":vel, "radius":radius, "life":4.0})
 
 func _new_question() -> void:
+    question_waiting_for_release = false
+    question_transition_timer = 0.0
     question_round += 1
     question_timer = 8.0
     question_options.clear()
@@ -632,13 +644,18 @@ func _step_extended(delta: float) -> void:
                     draw_go = true
                     draw_started = world_clock
         "mathq", "quiz":
-            question_timer -= delta
-            if question_timer <= 0.0:
-                _new_question()
-                if game_id == "mathq" and question_round >= 8:
-                    _finish("Math round complete! Score: %d" % score)
-                elif game_id == "quiz" and question_round >= 5:
-                    _finish("Quiz complete! Score: %d" % score)
+            if question_waiting_for_release:
+                question_transition_timer = maxf(0.0, question_transition_timer - delta)
+                if question_transition_timer <= 0.0 and not pointer_down:
+                    _new_question()
+            else:
+                question_timer -= delta
+                if question_timer <= 0.0:
+                    _new_question()
+                    if game_id == "mathq" and question_round >= 8:
+                        _finish("Math round complete! Score: %d" % score)
+                    elif game_id == "quiz" and question_round >= 5:
+                        _finish("Quiz complete! Score: %d" % score)
         "stroop":
             question_timer += delta
             if question_timer >= 45.0: _finish("Colour challenge complete! Score: %d" % score)
@@ -744,13 +761,22 @@ func _tap_extended(x: float, y: float) -> void:
             else:
                 _finish("Sequence broken! Length: %d" % score)
         "mathq", "quiz":
-            var option_index := clampi(int((y - 220.0) / 76.0), 0, 3)
+            var option_index := -1
+            for i in range(4):
+                var option_rect := Rect2(120.0, 220.0 + float(i) * 76.0, 660.0, 62.0)
+                if option_rect.has_point(Vector2(x, y)):
+                    option_index = i
+                    break
+            if option_index < 0:
+                return
             if option_index == question_answer:
                 score += 10
                 if (game_id == "mathq" and question_round >= 8) or (game_id == "quiz" and question_round >= 5):
                     _finish("Challenge complete! Score: %d" % score)
                 else:
-                    _new_question()
+                    question_waiting_for_release = true
+                    question_transition_timer = 0.35
+                    message = "Correct! Release to continue."
             else:
                 _finish("Not quite! Final score: %d" % score)
         "stroop":
@@ -1083,11 +1109,27 @@ func _input(event: InputEvent) -> void:
         queue_redraw()
     elif event is InputEventScreenTouch:
         if event.pressed:
-            swipe_start = event.position
-            _handle_tap(event.position)
-    elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-        _handle_tap(event.position)
+            if not pointer_down:
+                pointer_down = true
+                active_pointer_is_touch = true
+                active_touch_index = event.index
+                swipe_start = event.position
+                _handle_tap(event.position)
+        elif active_pointer_is_touch and event.index == active_touch_index:
+            pointer_down = false
+            active_pointer_is_touch = false
+            active_touch_index = -1
+    elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+        if event.pressed:
+            if not pointer_down:
+                pointer_down = true
+                active_pointer_is_touch = false
+                _handle_tap(event.position)
+        elif pointer_down and not active_pointer_is_touch:
+            pointer_down = false
     elif event is InputEventScreenDrag:
+        if active_pointer_is_touch and event.index != active_touch_index:
+            return
         if game_id == "pacman":
             var pac_swipe: Vector2 = event.position - swipe_start
             if pac_swipe.length() > 35.0:
@@ -1105,14 +1147,14 @@ func _input(event: InputEvent) -> void:
                 _move_2048(direction)
                 swipe_start = event.position
         _handle_drag(event.position)
-    elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+    elif event is InputEventMouseMotion and pointer_down and not active_pointer_is_touch and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
         _handle_drag(event.position)
 
 func _handle_drag(pos: Vector2) -> void:
-    var area_y := maxf(1, size.y - 95)
-    var x := pos.x / maxf(1, size.x) * W
-    var y := pos.y / maxf(1, area_y) * H
-    var extended_y := (pos.y - 86.0) / maxf(1, area_y) * H
+    var area_y := maxf(1.0, size.y - 95.0)
+    var x := pos.x / maxf(1.0, size.x) * W
+    var y := (pos.y - 86.0) / area_y * H
+    var extended_y := y
     if game_id == "pong":
         paddle_y = clampf(y, 145, H - 25)
     elif game_id == "breakout":
@@ -1128,11 +1170,14 @@ func _handle_drag(pos: Vector2) -> void:
     queue_redraw()
 
 func _handle_tap(pos: Vector2) -> void:
-    if pos.y < 85 or pos.y > size.y - 80:
+    if state != "playing":
         return
-    var x := pos.x / maxf(1, size.x) * W
-    var y := pos.y / maxf(1, size.y - 95) * H
-    var extended_y := (pos.y - 86.0) / maxf(1, size.y - 95) * H
+    var area_y := maxf(1.0, size.y - 95.0)
+    if pos.x < 0.0 or pos.x > size.x or pos.y < 86.0 or pos.y > 86.0 + area_y:
+        return
+    var x := pos.x / maxf(1.0, size.x) * W
+    var y := (pos.y - 86.0) / area_y * H
+    var extended_y := y
     match game_id:
         "flappy":
             flappy_v = -270
@@ -1141,9 +1186,12 @@ func _handle_tap(pos: Vector2) -> void:
         "dino":
             if runner_y >= 459.0: runner_velocity = -520.0
         "whack":
-            var col := int(clampf(floor(x / 300.0), 0, 2))
-            var row := int(clampf(floor((y - 110.0) / 130.0), 0, 2))
-            if row * 3 + col == mole_index:
+            var col := int(floor((x - 35.0) / 300.0))
+            var row := int(floor((y - 105.0) / 130.0))
+            if col < 0 or col >= 3 or row < 0 or row >= 3:
+                return
+            var mole_rect := Rect2(35.0 + float(col) * 300.0, 105.0 + float(row) * 130.0, 230.0, 100.0)
+            if mole_rect.has_point(Vector2(x, y)) and row * 3 + col == mole_index:
                 mole_hits += 1
                 score += 10
                 mole_index = rng.randi_range(0, 8)
@@ -1177,8 +1225,10 @@ func _handle_tap(pos: Vector2) -> void:
     queue_redraw()
 
 func _tap_ttt(x: float, y: float) -> void:
-    var col := int(clampf(floor(x / 300.0), 0, 2))
-    var row := int(clampf(floor((y - 100.0) / 125.0), 0, 2))
+    if x < 0.0 or x >= W or y < 100.0 or y >= 475.0:
+        return
+    var col := int(floor(x / 300.0))
+    var row := int(floor((y - 100.0) / 125.0))
     var idx := row * 3 + col
     if idx < 0 or idx >= 9 or board[idx] != 0:
         return
@@ -1206,8 +1256,13 @@ func _check_ttt(player: int) -> bool:
     return false
 
 func _tap_memory(x: float, y: float) -> void:
-    var col := int(clampf(floor(x / 225.0), 0, 3))
-    var row := int(clampf(floor((y - 105.0) / 105.0), 0, 3))
+    var col := int(floor((x - 8.0) / 220.0))
+    var row := int(floor((y - 100.0) / 105.0))
+    if col < 0 or col >= 4 or row < 0 or row >= 4:
+        return
+    var card_rect := Rect2(float(col) * 220.0 + 8.0, float(row) * 105.0 + 100.0, 204.0, 92.0)
+    if not card_rect.has_point(Vector2(x, y)):
+        return
     var idx := row * 4 + col
     if idx < 0 or idx >= 16 or memory_matched[idx] or memory_open.has(idx) or memory_open.size() >= 2:
         return
@@ -1226,10 +1281,15 @@ func _tap_memory(x: float, y: float) -> void:
             memory_wait = 0.7
 
 func _tap_number(x: float, y: float) -> void:
-    var col := int(clampf(floor(x / 225.0), 0, 3))
-    var row := int(clampf(floor((y - 105.0) / 105.0), 0, 3))
+    var col := int(floor((x - 8.0) / 220.0))
+    var row := int(floor((y - 100.0) / 105.0))
+    if col < 0 or col >= 4 or row < 0 or row >= 4:
+        return
+    var tile_rect := Rect2(float(col) * 220.0 + 8.0, float(row) * 105.0 + 100.0, 204.0, 92.0)
+    if not tile_rect.has_point(Vector2(x, y)):
+        return
     var idx := row * 4 + col
-    if idx >= 0 and idx < 16 and number_tiles[idx] == next_number:
+    if number_tiles[idx] == next_number:
         next_number += 1
         score += 5
         if next_number > 16: _finish("Perfect sequence!")
@@ -1257,6 +1317,8 @@ func _tap_lights(x: float, y: float) -> void:
     var col := int(floor((x - 75.0) / 150.0))
     var row := int(floor((y - 95.0) / 82.0))
     if col < 0 or col >= 5 or row < 0 or row >= 5: return
+    var light_rect := Rect2(float(col) * 150.0 + 75.0, float(row) * 82.0 + 95.0, 138.0, 70.0)
+    if not light_rect.has_point(Vector2(x, y)): return
     _toggle_light(row * 5 + col)
     lights_moves += 1
     var all_off := true
@@ -1288,6 +1350,8 @@ func _tap_slide(x: float, y: float) -> void:
     var col := int(floor((x - 40.0) / 205.0))
     var row := int(floor((y - 95.0) / 105.0))
     if col < 0 or col >= 4 or row < 0 or row >= 4: return
+    var tile_rect := Rect2(float(col) * 205.0 + 40.0, float(row) * 105.0 + 95.0, 190.0, 92.0)
+    if not tile_rect.has_point(Vector2(x, y)): return
     var idx := row * 4 + col
     var distance := absf(float(idx % 4 - slide_blank % 4)) + absf(float(int(idx / 4) - int(slide_blank / 4)))
     if distance != 1: return
@@ -1341,6 +1405,8 @@ func _tap_mines(x: float, y: float) -> void:
     var col := int(floor((x - 20.0) / 86.0))
     var row := int(floor((y - 85.0) / 42.0))
     if col < 0 or col >= 10 or row < 0 or row >= 10: return
+    var cell_rect := Rect2(float(col) * 86.0 + 20.0, float(row) * 42.0 + 85.0, 78.0, 36.0)
+    if not cell_rect.has_point(Vector2(x, y)): return
     var idx := row * 10 + col
     if mine_revealed[idx]: return
     mine_revealed[idx] = true
