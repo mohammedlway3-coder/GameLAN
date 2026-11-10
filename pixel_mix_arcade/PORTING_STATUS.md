@@ -15,9 +15,14 @@ Last updated: 2026-11-10
 
 ## 3D action and horror expansion — first playable pass
 
-- [x] Reframe The Backrooms as **A.S.D. — Anomalous Survey Division: Operation Hydrite**, a five-threshold extraction campaign.- [x] Add five distinct level palettes, seeded layouts, escalating creature counts and level-specific environmental props.- [x] Make Hydrite the central objective: recover each threshold's quota, trigger structural destabilization, then reach the extraction door before the countdown expires.
-- [x] Add first-person 3D movement, touch controls, drag-look, sprint stamina, flashlight battery, a marked extraction beacon and retry flow.- [x] Add optional field supplies: battery cells, suit patches and stabilizer charges that extend the escape window.
-- [x] Add five creature archetypes with distinct procedural silhouettes and grid pathfinding.- [x] Add skippable cinematic briefing cards, threshold-specific radio moments, extraction dialogue and a five-level ending sequence.- [x] Add non-flashing destabilization feedback through fog density, subtle camera movement, lighting changes and more aggressive pursuit.
+- [x] Reframe The Backrooms as **A.S.D. — Anomalous Survey Division: Operation Hydrite**, a five-threshold extraction campaign.
+- [x] Add five distinct level palettes, seeded layouts, escalating creature counts and level-specific environmental props.
+- [x] Make Hydrite the central objective: recover each threshold's quota, trigger structural destabilization, then reach the extraction door before the countdown expires.
+- [x] Add first-person 3D movement, touch controls, drag-look, sprint stamina, flashlight battery, a marked extraction beacon and retry flow.
+- [x] Add optional field supplies: battery cells, suit patches and stabilizer charges that extend the escape window.
+- [x] Add five creature archetypes with distinct procedural silhouettes and grid pathfinding.
+- [x] Add skippable cinematic briefing cards, threshold-specific radio moments, extraction dialogue and a five-level ending sequence.
+- [x] Add non-flashing destabilization feedback through fog density, subtle camera movement, lighting changes and more aggressive pursuit.
 - [x] Add Night Shift: Blackout as a short horror mission using the survival framework.
 - [x] Add Neon Breach as a five-sector first-person action variant with pulse-blaster combat, enemy-clearing objectives and a final Warden boss.
 - [x] Add optional LAN player-presence, objective pickup, enemy defeat and level-transition events for these adventure modes.
