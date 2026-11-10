@@ -35,11 +35,9 @@ var shot_cooldown := 0.0
 var hud_timer := 0.0
 var pickups: Dictionary = {}
 var exit_node: Node3D
-var exit_area: Area3D
 var remote_players: Dictionary = {}
 var touch_move := Vector2.ZERO
 var look_dragging := false
-var last_look := Vector2.ZERO
 var look_yaw := 0.0
 var look_pitch := 0.0
 var health := 100.0
@@ -52,7 +50,6 @@ var exit_unlocked := false
 var game_over := false
 var interact_button: Button
 var sprinting := false
-var move_buttons: Dictionary = {}
 var walkable_cells: Array[Vector2i] = []
 var navigation_grid := AStarGrid2D.new()
 
@@ -225,7 +222,6 @@ func _build_environment() -> void:
 func _build_maze() -> void:
     var rng := RandomNumberGenerator.new()
     rng.seed = level_seed + level_index * 7919
-    var open_cells: Array[Vector2i] = [Vector2i(1, 1)]
     var visited: Dictionary = {Vector2i(1, 1): true}
     var stack: Array[Vector2i] = [Vector2i(1, 1)]
     var dirs: Array[Vector2i] = [Vector2i(2,0), Vector2i(-2,0), Vector2i(0,2), Vector2i(0,-2)]
@@ -242,8 +238,6 @@ func _build_maze() -> void:
             var next_cell: Vector2i = options[rng.randi_range(0, options.size() - 1)]
             visited[next_cell] = true
             visited[current + (next_cell - current) / 2] = true
-            open_cells.append(next_cell)
-            open_cells.append(current + (next_cell - current) / 2)
             stack.append(next_cell)
     walkable_cells.clear()
     for walk_y in range(GRID_SIZE):
@@ -507,7 +501,12 @@ func _spawn_monsters() -> void:
         monster.set_meta("monster_id", i)
         world.add_child(monster)
         monsters.append(monster)
-        monster_health[i] = 2 if game_mode == "neon_breach" else 1
+        var is_final_boss := game_mode == "neon_breach" and level_index == LEVELS.size() - 1 and monster.name == "WARDEN"
+        if is_final_boss:
+            monster.scale = Vector3.ONE * 1.55
+            monster_health[i] = 8
+        else:
+            monster_health[i] = 2 if game_mode == "neon_breach" else 1
 
 func _build_exit() -> void:
     exit_node = Node3D.new()
@@ -680,8 +679,12 @@ func _caught() -> void:
     retry.text = "RETRY LEVEL"
     retry.position = Vector2(540, 440)
     retry.custom_minimum_size = Vector2(200, 70)
-    retry.pressed.connect(func(): retry.queue_free(); _start_level(level_index))
+    retry.pressed.connect(_on_retry_pressed.bind(retry))
     hud.add_child(retry)
+
+func _on_retry_pressed(retry_button: Button) -> void:
+    retry_button.queue_free()
+    _start_level(level_index)
 
 func _on_network_event(peer_id: int, event_name: String, payload: Dictionary) -> void:
     if peer_id == multiplayer.get_unique_id():
@@ -725,14 +728,12 @@ func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventScreenTouch:
         if event.pressed:
             look_dragging = true
-            last_look = event.position
         else:
             look_dragging = false
     elif event is InputEventScreenDrag and look_dragging:
         _apply_look(event.relative)
     elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
         look_dragging = event.pressed
-        last_look = event.position
     elif event is InputEventMouseMotion and look_dragging:
         _apply_look(event.relative)
 
