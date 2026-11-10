@@ -15,16 +15,16 @@ Last updated: 2026-11-10
 
 ## 3D action and horror expansion — first playable pass
 
-- [x] Add The Backrooms: Five Floors Down to the 3D catalogue with five distinct level palettes, layouts, objective counts and escalating monster counts.
-- [x] Add first-person 3D movement, touch controls, drag-look, sprint stamina, flashlight battery, pickups, exits and retry flow.
-- [x] Add five creature archetypes and grid pathfinding so monsters can navigate the generated maze.
+- [x] Reframe The Backrooms as **A.S.D. — Anomalous Survey Division: Operation Hydrite**, a five-threshold extraction campaign.- [x] Add five distinct level palettes, seeded layouts, escalating creature counts and level-specific environmental props.- [x] Make Hydrite the central objective: recover each threshold's quota, trigger structural destabilization, then reach the extraction door before the countdown expires.
+- [x] Add first-person 3D movement, touch controls, drag-look, sprint stamina, flashlight battery, a marked extraction beacon and retry flow.- [x] Add optional field supplies: battery cells, suit patches and stabilizer charges that extend the escape window.
+- [x] Add five creature archetypes with distinct procedural silhouettes and grid pathfinding.- [x] Add skippable cinematic briefing cards, threshold-specific radio moments, extraction dialogue and a five-level ending sequence.- [x] Add non-flashing destabilization feedback through fog density, subtle camera movement, lighting changes and more aggressive pursuit.
 - [x] Add Night Shift: Blackout as a short horror mission using the survival framework.
 - [x] Add Neon Breach as a five-sector first-person action variant with pulse-blaster combat, enemy-clearing objectives and a final Warden boss.
 - [x] Add optional LAN player-presence, objective pickup, enemy defeat and level-transition events for these adventure modes.
-- [ ] Add authored environment art, unique monster models/animations, spatial audio, music, effects and level-specific set pieces.
+- [ ] Replace procedural placeholder geometry with authored high-detail environment and monster assets, full character animation, spatial audio, music, and polished cinematic camera sequences.
 - [ ] Validate the generated mazes, AI, touch controls and co-op event flow in Godot and on two Android devices.
 
-These adventure scenes are procedural first-playable builds using primitive 3D geometry. The five Backrooms levels have distinct palettes, seeded maze layouts, level-specific environmental props and different objective item shapes, but they are not yet at a finished high-art asset standard. Co-op currently synchronizes player presence and selected objective events; it is not yet a fully authoritative shared simulation or a complete lobby/ready flow. No Godot runtime or Android device test has been run in this environment.
+The Backrooms now follows a complete first-pass extraction loop: collect the Hydrite quota, trigger a timed destabilization phase, then sprint to the beacon while the creatures pursue more aggressively. Optional battery, medical and stabilizer supplies support the run. Story delivery currently uses skippable, tween-driven briefing/cinematic cards and radio text; these are not yet fully animated 3D cinematics with recorded voice acting. Environments and creature silhouettes remain procedural placeholder geometry rather than final high-art assets. Co-op synchronizes selected player and objective events, but is not yet a fully authoritative shared simulation or complete lobby/ready flow. No Godot runtime or Android device test has been run in this environment.
 
 ## Latest batch
 
