@@ -57,6 +57,8 @@ var cutscene_heading: Label
 var cutscene_body: Label
 var cutscene_skip: Button
 var extraction_warning: Label
+var level_environment: Environment
+var ceiling_lights: Array[OmniLight3D] = []
 var game_over := false
 var interact_button: Button
 var sprinting := false
@@ -283,6 +285,7 @@ func _start_level(index: int) -> void:
     pickups.clear()
     remote_players.clear()
     world = Node3D.new()
+    ceiling_lights.clear()
     viewport.add_child(world)
     _build_environment()
     _build_maze()
@@ -298,6 +301,7 @@ func _build_environment() -> void:
     var level: Dictionary = LEVELS[level_index]
     var environment := WorldEnvironment.new()
     var env := Environment.new()
+    level_environment = env
     env.background_mode = Environment.BG_COLOR
     env.background_color = Color(str(level.fog)).darkened(0.25)
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -454,6 +458,7 @@ func _add_ceiling_light(at: Vector3, tint: Color) -> void:
     light.light_energy = 1.4
     light.omni_range = 8.5
     world.add_child(light)
+    ceiling_lights.append(light)
 
 func _build_player() -> void:
     player = CharacterBody3D.new()
@@ -485,8 +490,13 @@ func _spawn_items() -> void:
     var candidates := walkable_cells.duplicate()
     candidates.erase(Vector2i(1, 1))
     candidates.erase(Vector2i(GRID_SIZE - 2, GRID_SIZE - 2))
-    seed(level_seed + 200 + level_index)
-    candidates.shuffle()
+    var item_rng := RandomNumberGenerator.new()
+    item_rng.seed = level_seed + 200 + level_index
+    for i in range(candidates.size() - 1, 0, -1):
+        var swap_index := item_rng.randi_range(0, i)
+        var swap_cell: Vector2i = candidates[i]
+        candidates[i] = candidates[swap_index]
+        candidates[swap_index] = swap_cell
     var item_colors: Array[Color] = [Color("#ffe36e"), Color("#74e6ff"), Color("#a4ff9b"), Color("#ff9ecb"), Color("#e4d2ff")]
     for i in range(required):
         var cell: Vector2i = candidates[i]
@@ -793,6 +803,13 @@ func _process(delta: float) -> void:
             extraction_warning.text = "STRUCTURE COLLAPSING  •  %.1f SECONDS" % extraction_timer
         if camera:
             camera.fov = 78.0 + sin(elapsed * 5.2) * 1.4 + (2.0 if extraction_timer < 10.0 else 0.0)
+            camera.rotation.z = sin(elapsed * 3.4) * 0.012
+        if level_environment:
+            var collapse_ratio := 1.0 - clampf(extraction_timer / 48.0, 0.0, 1.0)
+            level_environment.fog_density = 0.028 + float(level_index) * 0.006 + collapse_ratio * 0.018
+        for light_index in range(ceiling_lights.size()):
+            if is_instance_valid(ceiling_lights[light_index]):
+                ceiling_lights[light_index].light_energy = 1.25 + sin(elapsed * 6.0 + float(light_index)) * 0.16
     elif camera:
         camera.fov = lerpf(camera.fov, 78.0, delta * 2.0)
     hud_timer += delta
@@ -906,6 +923,8 @@ func _on_network_event(peer_id: int, event_name: String, payload: Dictionary) ->
             pickups.erase(item_id)
             collected += 1
             _refresh_hud()
+            if game_mode == "backrooms" and collected >= required:
+                _begin_extraction()
     elif event_name == "adv_enemy_down" and int(payload.get("level",-1)) == level_index:
         var defeated_id := int(payload.get("monster", -1))
         for monster in monsters.duplicate():
