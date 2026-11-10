@@ -47,6 +47,16 @@ var elapsed := 0.0
 var sync_timer := 0.0
 var level_seed := 4200
 var exit_unlocked := false
+var extraction_active := false
+var extraction_timer := 0.0
+var radio_timer := 0.0
+var cutscene_busy := false
+var cutscene_skip_requested := false
+var cutscene_overlay: ColorRect
+var cutscene_heading: Label
+var cutscene_body: Label
+var cutscene_skip: Button
+var extraction_warning: Label
 var game_over := false
 var interact_button: Button
 var sprinting := false
@@ -56,6 +66,8 @@ var navigation_grid := AStarGrid2D.new()
 func _ready() -> void:
     _build_shell()
     _start_level(0)
+    if game_mode == "backrooms":
+        _play_opening_briefing()
     if NetworkManager.is_in_room():
         NetworkManager.game_event_received.connect(_on_network_event)
         status_label.text = "LAN co-op connected • exploring together"
@@ -114,6 +126,82 @@ func _build_shell() -> void:
     hud.add_child(controls)
 
     _add_touch_controls()
+    _build_cinematic_overlay()
+
+func _build_cinematic_overlay() -> void:
+    cutscene_overlay = ColorRect.new()
+    cutscene_overlay.color = Color(0.015, 0.018, 0.025, 0.96)
+    cutscene_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    cutscene_overlay.visible = false
+    cutscene_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+    hud.add_child(cutscene_overlay)
+    var panel := VBoxContainer.new()
+    panel.set_anchors_preset(Control.PRESET_CENTER)
+    panel.position = Vector2(-420, -145)
+    panel.custom_minimum_size = Vector2(840, 290)
+    panel.add_theme_constant_override("separation", 22)
+    cutscene_overlay.add_child(panel)
+    cutscene_heading = Label.new()
+    cutscene_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    cutscene_heading.add_theme_font_size_override("font_size", 30)
+    cutscene_heading.add_theme_color_override("font_color", Color("#d9c58b"))
+    panel.add_child(cutscene_heading)
+    cutscene_body = Label.new()
+    cutscene_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    cutscene_body.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    cutscene_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    cutscene_body.custom_minimum_size = Vector2(820, 150)
+    cutscene_body.add_theme_font_size_override("font_size", 21)
+    panel.add_child(cutscene_body)
+    cutscene_skip = Button.new()
+    cutscene_skip.text = "SKIP BRIEFING"
+    cutscene_skip.custom_minimum_size = Vector2(180, 52)
+    cutscene_skip.pressed.connect(func(): cutscene_skip_requested = true)
+    panel.add_child(cutscene_skip)
+    extraction_warning = Label.new()
+    extraction_warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    extraction_warning.add_theme_font_size_override("font_size", 22)
+    extraction_warning.add_theme_color_override("font_color", Color("#ffbd83"))
+    extraction_warning.set_anchors_preset(Control.PRESET_CENTER_TOP)
+    extraction_warning.position = Vector2(-220, 112)
+    extraction_warning.custom_minimum_size = Vector2(440, 44)
+    extraction_warning.visible = false
+    hud.add_child(extraction_warning)
+
+func _play_cutscene(title: String, lines: Array[String], seconds_per_line: float = 2.6) -> void:
+    if cutscene_overlay == null:
+        return
+    cutscene_busy = true
+    cutscene_skip_requested = false
+    cutscene_heading.text = title
+    cutscene_overlay.visible = true
+    cutscene_skip.visible = true
+    for line in lines:
+        if cutscene_skip_requested:
+            break
+        cutscene_body.text = line
+        await get_tree().create_timer(seconds_per_line).timeout
+    cutscene_overlay.visible = false
+    cutscene_busy = false
+
+func _play_opening_briefing() -> void:
+    var lines: Array[String] = [
+        "A.S.D. — ANOMALOUS SURVEY DIVISION. FIELD RECORDING 07.",
+        "Your hazmat unit is entering a mapped threshold beneath an abandoned service complex.",
+        "The material is called HYDRITE. It anchors the local structure. The samples are valuable—and removing them makes this place less stable.",
+        "Recover the assigned quota. When the extraction threshold is reached, the level will begin to collapse. Return to the marked door.",
+        "Stay with your unit. Trust your instruments. If the radio repeats a message, report it. Do not follow voices that have no signal source.",
+        "A.S.D. CONTROL: Your entry window is open. Good luck, operative."
+    ]
+    await _play_cutscene("A.S.D. FIELD BRIEFING", lines, 2.7)
+
+func _play_level_briefing() -> void:
+    var lines: Array[String] = [
+        "A.S.D. CONTROL: New threshold confirmed. Hydrite readings are stronger deeper inside.",
+        "Your suit telemetry is linked. Collect %d Hydrite samples." % required,
+        "Warning: each recovered sample weakens the local structure. Reach the quota, then run for extraction."
+    ]
+    await _play_cutscene("THRESHOLD %02d — %s" % [level_index, str(LEVELS[level_index].name)], lines, 2.2)
 
 func _add_touch_controls() -> void:
     var pad := GridContainer.new()
@@ -179,6 +267,11 @@ func _start_level(index: int) -> void:
     energy = 100.0
     monster_health.clear()
     exit_unlocked = false
+    extraction_active = false
+    extraction_timer = 0.0
+    radio_timer = 0.0
+    if extraction_warning:
+        extraction_warning.visible = false
     game_over = false
     health = 100.0
     stamina = 100.0
@@ -198,6 +291,8 @@ func _start_level(index: int) -> void:
     _spawn_monsters()
     _build_exit()
     _refresh_hud()
+    if game_mode == "backrooms" and level_index > 0:
+        _play_level_briefing()
 
 func _build_environment() -> void:
     var level: Dictionary = LEVELS[level_index]
@@ -396,43 +491,63 @@ func _spawn_items() -> void:
     for i in range(required):
         var cell: Vector2i = candidates[i]
         var item := Area3D.new()
-        item.name = "Objective_%d" % i
+        item.name = "HYDRITE_%02d" % i if game_mode == "backrooms" else "Objective_%d" % i
         item.position = Vector3(float(cell.x)*TILE, 0.75, float(cell.y)*TILE)
         var mesh_instance := MeshInstance3D.new()
         var mesh: Mesh
-        match level_index:
-            0:
-                var fuse := CylinderMesh.new()
-                fuse.top_radius = 0.16
-                fuse.bottom_radius = 0.16
-                fuse.height = 0.9
-                mesh = fuse
-            1:
-                var tag := BoxMesh.new()
-                tag.size = Vector3(0.75, 0.12, 0.5)
-                mesh = tag
-            2:
-                var cell_mesh := CylinderMesh.new()
-                cell_mesh.top_radius = 0.28
-                cell_mesh.bottom_radius = 0.28
-                cell_mesh.height = 0.72
-                mesh = cell_mesh
-            3:
-                var fragment := PrismMesh.new()
-                fragment.size = Vector3(0.62, 0.8, 0.62)
-                mesh = fragment
-            _:
-                var relay := SphereMesh.new()
-                relay.radius = 0.38
-                relay.height = 0.76
-                mesh = relay
+        if game_mode == "backrooms":
+            var crystal := PrismMesh.new()
+            crystal.size = Vector3(0.62, 1.05, 0.62)
+            mesh = crystal
+        else:
+            match level_index:
+                0:
+                    var fuse := CylinderMesh.new()
+                    fuse.top_radius = 0.16
+                    fuse.bottom_radius = 0.16
+                    fuse.height = 0.9
+                    mesh = fuse
+                1:
+                    var tag := BoxMesh.new()
+                    tag.size = Vector3(0.75, 0.12, 0.5)
+                    mesh = tag
+                2:
+                    var cell_mesh := CylinderMesh.new()
+                    cell_mesh.top_radius = 0.28
+                    cell_mesh.bottom_radius = 0.28
+                    cell_mesh.height = 0.72
+                    mesh = cell_mesh
+                3:
+                    var fragment := PrismMesh.new()
+                    fragment.size = Vector3(0.62, 0.8, 0.62)
+                    mesh = fragment
+                _:
+                    var relay := SphereMesh.new()
+                    relay.radius = 0.38
+                    relay.height = 0.76
+                    mesh = relay
         mesh_instance.mesh = mesh
         var mat := StandardMaterial3D.new()
         mat.albedo_color = item_colors[i % item_colors.size()]
         mat.emission_enabled = true
-        mat.emission = mat.albedo_color * 0.8
+        mat.emission = mat.albedo_color * (1.15 if game_mode == "backrooms" else 0.8)
+        mat.metallic = 0.28 if game_mode == "backrooms" else 0.0
         mesh_instance.material_override = mat
         item.add_child(mesh_instance)
+        if game_mode == "backrooms":
+            var shard_a := MeshInstance3D.new()
+            var shard_mesh := PrismMesh.new()
+            shard_mesh.size = Vector3(0.26, 0.72, 0.26)
+            shard_a.mesh = shard_mesh
+            shard_a.position = Vector3(0.27, 0.1, 0.12)
+            shard_a.rotation_degrees = Vector3(12, 28, 18)
+            shard_a.material_override = mat
+            item.add_child(shard_a)
+            var shard_light := OmniLight3D.new()
+            shard_light.light_color = mat.albedo_color
+            shard_light.light_energy = 0.55
+            shard_light.omni_range = 3.2
+            item.add_child(shard_light)
         var collision := CollisionShape3D.new()
         var sphere := SphereShape3D.new()
         sphere.radius = 1.0
@@ -533,12 +648,73 @@ func _on_item_collected(body: Node3D, item_id: int) -> void:
     _refresh_hud()
     if NetworkManager.is_in_room():
         NetworkManager.send_game_event("adv_pickup", {"item": item_id, "level": level_index})
+    if game_mode == "backrooms" and collected >= required:
+        _begin_extraction()
+
+func _begin_extraction() -> void:
+    if extraction_active or game_over:
+        return
+    extraction_active = true
+    exit_unlocked = true
+    extraction_timer = maxf(26.0, 48.0 - float(level_index) * 4.2)
+    extraction_warning.visible = true
+    status_label.text = "HYDRITE QUOTA MET — STRUCTURAL FAILURE DETECTED"
+    var lines: Array[String] = [
+        "A.S.D. CONTROL: Hydrite quota confirmed. Structural integrity is dropping.",
+        "The return route is no longer stable. Get to the extraction door. Move now.",
+        "OPERATIVE: Control, something is moving in the walls. I can hear it behind the comms.",
+        "A.S.D. CONTROL: We hear you. Keep moving. Your signal is breaking up."
+    ]
+    _play_cutscene("EXTRACTION ORDER — MOVE", lines, 1.7)
+
+func _radio_moment() -> void:
+    var messages: Array[String] = [
+        "A.S.D. CONTROL: Your compass is drifting. Follow the marked extraction beacon.",
+        "SUIT LOG: Audio source detected. Direction cannot be resolved.",
+        "OPERATIVE: I passed this junction already. The map says I didn't.",
+        "A.S.D. CONTROL: Stay focused. Your team is still on the channel.",
+        "SUIT LOG: Hydrite resonance is interfering with spatial readings."
+    ]
+    status_label.text = messages[randi_range(0, messages.size() - 1)]
+
+func _destabilization_failure() -> void:
+    game_over = true
+    extraction_active = false
+    extraction_warning.visible = false
+    status_label.text = "THRESHOLD LOST — EXTRACTION WINDOW CLOSED"
+    objective_label.text = "The structure shifted before the team reached the exit. A.S.D. has marked the threshold as lost."
+    var retry := Button.new()
+    retry.text = "RETRY OPERATION"
+    retry.position = Vector2(540, 440)
+    retry.custom_minimum_size = Vector2(220, 70)
+    retry.pressed.connect(_on_retry_pressed.bind(retry))
+    hud.add_child(retry)
+
+func _finish_backrooms_level() -> void:
+    extraction_active = false
+    extraction_warning.visible = false
+    if level_index == LEVELS.size() - 1:
+        game_over = true
+        status_label.text = "A.S.D. EXTRACTION CONFIRMED"
+        var lines: Array[String] = [
+            "A.S.D. CONTROL: All five thresholds are sealed. Hydrite cargo is secured.",
+            "OPERATIVE: Control... there was another voice on our channel. It used my call sign.",
+            "A.S.D. CONTROL: We have the recording. Debrief when you are clear.",
+            "FIELD REPORT 07: The recovered Hydrite is stable. The signal inside the threshold is not."
+        ]
+        _play_cutscene("OPERATION HYDRITE — COMPLETE", lines, 2.8)
+    else:
+        if NetworkManager.is_in_room():
+            NetworkManager.send_game_event("adv_level", {"level": level_index + 1})
+        _start_level(level_index + 1)
 
 func _interact() -> void:
     if game_over or player == null:
         return
     if player.global_position.distance_to(exit_node.global_position) < 3.5:
-        if collected >= required and (game_mode != "neon_breach" or monsters.is_empty()):
+        if game_mode == "backrooms" and extraction_active:
+            _finish_backrooms_level()
+        elif collected >= required and (game_mode != "neon_breach" or monsters.is_empty()):
             if game_mode == "night_shift" or level_index == LEVELS.size() - 1:
                 game_over = true
                 status_label.text = "MISSION COMPLETE • YOU MADE IT OUT"
@@ -601,7 +777,24 @@ func _refresh_hud() -> void:
 func _process(delta: float) -> void:
     if player == null or game_over:
         return
+    if cutscene_busy:
+        return
     elapsed += delta
+    if extraction_active:
+        extraction_timer -= delta
+        radio_timer += delta
+        if extraction_timer <= 0.0:
+            _destabilization_failure()
+            return
+        if radio_timer >= 9.0:
+            radio_timer = 0.0
+            _radio_moment()
+        if extraction_warning:
+            extraction_warning.text = "STRUCTURE COLLAPSING  •  %.1f SECONDS" % extraction_timer
+        if camera:
+            camera.fov = 78.0 + sin(elapsed * 5.2) * 1.4 + (2.0 if extraction_timer < 10.0 else 0.0)
+    elif camera:
+        camera.fov = lerpf(camera.fov, 78.0, delta * 2.0)
     hud_timer += delta
     if hud_timer >= 0.25:
         hud_timer = 0.0
@@ -654,6 +847,8 @@ func _update_monsters(delta: float) -> void:
                 waypoint = Vector3(float(route[1].x) * TILE, monster.global_position.y, float(route[1].y) * TILE)
             var direction := Vector3(waypoint.x - monster.global_position.x, 0, waypoint.z - monster.global_position.z).normalized()
             var monster_speed := float(LEVELS[level_index].speed)
+            if extraction_active:
+                monster_speed *= 1.28
             if monster.name == "CRAWLER": monster_speed *= 0.78
             elif monster.name == "WATCHER" and distance > 10.0: monster_speed = 0.0
             elif monster.name == "STALKER": monster_speed *= 1.12
