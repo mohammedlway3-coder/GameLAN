@@ -48,6 +48,8 @@ var game_over := false
 var interact_button: Button
 var sprinting := false
 var move_buttons: Dictionary = {}
+var walkable_cells: Array[Vector2i] = []
+var navigation_grid := AStarGrid2D.new()
 
 func _ready() -> void:
     _build_shell()
@@ -151,9 +153,15 @@ func _touch_button(parent: GridContainer, caption: String, direction: Vector2) -
     var button := Button.new()
     button.text = caption
     button.custom_minimum_size = Vector2(58, 54)
-    button.button_down.connect(func(): touch_move = direction)
-    button.button_up.connect(func(): if touch_move == direction: touch_move = Vector2.ZERO)
+    button.button_down.connect(_set_touch_direction.bind(direction, true))
+    button.button_up.connect(_set_touch_direction.bind(direction, false))
     parent.add_child(button)
+
+func _set_touch_direction(direction: Vector2, pressed: bool) -> void:
+    if pressed:
+        touch_move = direction
+    elif touch_move == direction:
+        touch_move = Vector2.ZERO
 
 func _start_level(index: int) -> void:
     level_index = clampi(index, 0, LEVELS.size() - 1)
@@ -222,6 +230,16 @@ func _build_maze() -> void:
             open_cells.append(next_cell)
             open_cells.append(current + (next_cell - current) / 2)
             stack.append(next_cell)
+    walkable_cells.clear()
+    for cell_variant in visited.keys():
+        walkable_cells.append(cell_variant)
+    navigation_grid.region = Rect2i(0, 0, GRID_SIZE, GRID_SIZE)
+    navigation_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+    navigation_grid.update()
+    for gy in range(GRID_SIZE):
+        for gx in range(GRID_SIZE):
+            if not visited.has(Vector2i(gx, gy)):
+                navigation_grid.set_point_solid(Vector2i(gx, gy), true)
     for y in range(GRID_SIZE):
         for x in range(GRID_SIZE):
             var cell := Vector2i(x, y)
@@ -238,8 +256,8 @@ func _build_maze() -> void:
     _add_box(world, Vector3(GRID_SIZE * TILE * 0.5, 3.35, GRID_SIZE * TILE * 0.5), Vector3(GRID_SIZE*TILE, 0.25, GRID_SIZE*TILE), Color(str(LEVELS[level_index].wall)).darkened(0.1), false)
     _add_box(world, Vector3(GRID_SIZE*TILE*0.5, 1.5, -TILE*0.5), Vector3(GRID_SIZE*TILE, 3.2, 0.5), Color(str(LEVELS[level_index].wall)), true)
     _add_box(world, Vector3(-TILE*0.5, 1.5, GRID_SIZE*TILE*0.5), Vector3(0.5, 3.2, GRID_SIZE*TILE), Color(str(LEVELS[level_index].wall)), true)
-    _add_box(world, Vector3(GRID_SIZE*TILE*0.5, 1.5, GRID_SIZE*TILE*TILE*0.5), Vector3(0.5, 3.2, GRID_SIZE*TILE), Color(str(LEVELS[level_index].wall)), true)
-    _add_box(world, Vector3(GRID_SIZE*TILE*0.5, 1.5, -TILE*0.5), Vector3(GRID_SIZE*TILE, 3.2, 0.5), Color(str(LEVELS[level_index].wall)), true)
+    _add_box(world, Vector3(GRID_SIZE*TILE-TILE*0.5, 1.5, GRID_SIZE*TILE*0.5), Vector3(0.5, 3.2, GRID_SIZE*TILE), Color(str(LEVELS[level_index].wall)), true)
+    _add_box(world, Vector3(GRID_SIZE*TILE*0.5, 1.5, GRID_SIZE*TILE-TILE*0.5), Vector3(GRID_SIZE*TILE, 3.2, 0.5), Color(str(LEVELS[level_index].wall)), true)
 
 func _add_box(parent: Node3D, at: Vector3, dimensions: Vector3, tint: Color, solid: bool) -> void:
     var mesh_instance := MeshInstance3D.new()
@@ -314,11 +332,9 @@ func _build_player() -> void:
     camera.current = true
 
 func _spawn_items() -> void:
-    var candidates: Array[Vector2i] = []
-    for y in range(1, GRID_SIZE - 1):
-        for x in range(1, GRID_SIZE - 1):
-            if (x % 2 == 1 or y % 2 == 1) and Vector2i(x,y) != Vector2i(1,1):
-                candidates.append(Vector2i(x,y))
+    var candidates := walkable_cells.duplicate()
+    candidates.erase(Vector2i(1, 1))
+    candidates.erase(Vector2i(GRID_SIZE - 2, GRID_SIZE - 2))
     candidates.shuffle()
     var item_colors: Array[Color] = [Color("#ffe36e"), Color("#74e6ff"), Color("#a4ff9b"), Color("#ff9ecb"), Color("#e4d2ff")]
     for i in range(required):
@@ -353,7 +369,10 @@ func _spawn_monsters() -> void:
     for i in range(int(LEVELS[level_index].monsters)):
         var monster := CharacterBody3D.new()
         monster.name = types[(i + level_index) % types.size()]
-        var cell := Vector2i(rng.randi_range(3, GRID_SIZE-2), rng.randi_range(3, GRID_SIZE-2))
+        var spawn_cells := walkable_cells.duplicate()
+        spawn_cells.erase(Vector2i(1, 1))
+        spawn_cells.erase(Vector2i(GRID_SIZE - 2, GRID_SIZE - 2))
+        var cell: Vector2i = spawn_cells[rng.randi_range(0, spawn_cells.size() - 1)]
         monster.position = Vector3(float(cell.x)*TILE, 0.1, float(cell.y)*TILE)
         var body_mesh := MeshInstance3D.new()
         var body_shape := CapsuleMesh.new()
@@ -491,14 +510,20 @@ func _update_monsters(delta: float) -> void:
         var offset := player.global_position - monster.global_position
         var distance := Vector2(offset.x, offset.z).length()
         if distance < 17.0:
-            var direction := Vector3(offset.x, 0, offset.z).normalized()
+            var from_cell := Vector2i(roundi(monster.position.x / TILE), roundi(monster.position.z / TILE))
+            var target_cell := Vector2i(roundi(player.position.x / TILE), roundi(player.position.z / TILE))
+            var route := navigation_grid.get_id_path(from_cell, target_cell)
+            var waypoint := player.global_position
+            if route.size() > 1:
+                waypoint = Vector3(float(route[1].x) * TILE, monster.global_position.y, float(route[1].y) * TILE)
+            var direction := Vector3(waypoint.x - monster.global_position.x, 0, waypoint.z - monster.global_position.z).normalized()
             var monster_speed := float(LEVELS[level_index].speed)
             if monster.name == "CRAWLER": monster_speed *= 0.78
             monster.velocity.x = direction.x * monster_speed
             monster.velocity.z = direction.z * monster_speed
             monster.velocity.y -= 18.0 * delta
             monster.move_and_slide()
-            monster.look_at(Vector3(player.global_position.x, monster.global_position.y, player.global_position.z))
+            monster.look_at(Vector3(waypoint.x, monster.global_position.y, waypoint.z))
             if distance < 1.35:
                 health = maxf(0.0, health - delta * 22.0)
                 status_label.text = "A creature is close! Break line of sight and move away."
