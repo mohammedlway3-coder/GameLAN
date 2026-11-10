@@ -263,6 +263,8 @@ func _build_maze() -> void:
                     _add_column(center + Vector3(0, 1.4, 0), Color(str(LEVELS[level_index].wall)).darkened(0.2))
                 if rng.randf() < 0.13:
                     _add_ceiling_light(center + Vector3(0, 3.45, 0), Color(str(LEVELS[level_index].light)))
+                if rng.randf() < 0.18:
+                    _add_level_detail(center, rng)
             else:
                 _add_box(world, center + Vector3(0, 1.55, 0), Vector3(TILE, 3.2, TILE), Color(str(LEVELS[level_index].wall)), true)
     # Exterior boundary and ceiling create a complete enclosed environment.
@@ -295,6 +297,46 @@ func _add_box(parent: Node3D, at: Vector3, dimensions: Vector3, tint: Color, sol
         body.add_child(mesh_instance)
     else:
         parent.add_child(mesh_instance)
+
+func _add_level_detail(at: Vector3, rng: RandomNumberGenerator) -> void:
+    if level_index == 1:
+        var pipe_color := Color("#87969a")
+        var along_x := rng.randf() > 0.5
+        var pipe_size := Vector3(3.2, 0.16, 0.16) if along_x else Vector3(0.16, 0.16, 3.2)
+        _add_box(world, at + Vector3(0, 2.65, 0), pipe_size, pipe_color, false)
+        _add_box(world, at + Vector3(0, 2.38, 0), Vector3(0.2, 0.35, 0.2), Color("#c2a36a"), false)
+    elif level_index == 2:
+        var puddle := MeshInstance3D.new()
+        var puddle_mesh := BoxMesh.new()
+        puddle_mesh.size = Vector3(2.7, 0.035, 2.7)
+        puddle.mesh = puddle_mesh
+        var water := StandardMaterial3D.new()
+        water.albedo_color = Color("#42a7b7")
+        water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+        water.albedo_color.a = 0.48
+        water.roughness = 0.18
+        puddle.material_override = water
+        puddle.position = at + Vector3(0, 0.025, 0)
+        world.add_child(puddle)
+    elif level_index == 3:
+        var sign_mesh := MeshInstance3D.new()
+        var sign_shape := BoxMesh.new()
+        sign_shape.size = Vector3(2.2, 0.55, 0.12)
+        sign_mesh.mesh = sign_shape
+        var sign_mat := StandardMaterial3D.new()
+        sign_mat.albedo_color = Color("#d46c9c") if rng.randf() > 0.5 else Color("#6f9bc8")
+        sign_mat.emission_enabled = true
+        sign_mat.emission = sign_mat.albedo_color * 0.25
+        sign_mesh.material_override = sign_mat
+        sign_mesh.position = at + Vector3(0, 2.35, -1.55)
+        world.add_child(sign_mesh)
+    elif level_index == 4:
+        var warning := OmniLight3D.new()
+        warning.position = at + Vector3(0, 2.6, 0)
+        warning.light_color = Color("#ff554c")
+        warning.light_energy = 1.2
+        warning.omni_range = 5.0
+        world.add_child(warning)
 
 func _add_column(at: Vector3, tint: Color) -> void:
     _add_box(world, at, Vector3(0.55, 2.8, 0.55), tint, true)
@@ -357,8 +399,33 @@ func _spawn_items() -> void:
         item.name = "Objective_%d" % i
         item.position = Vector3(float(cell.x)*TILE, 0.75, float(cell.y)*TILE)
         var mesh_instance := MeshInstance3D.new()
-        var mesh := PrismMesh.new()
-        mesh.size = Vector3(0.62, 0.8, 0.62)
+        var mesh: Mesh
+        match level_index:
+            0:
+                var fuse := CylinderMesh.new()
+                fuse.top_radius = 0.16
+                fuse.bottom_radius = 0.16
+                fuse.height = 0.9
+                mesh = fuse
+            1:
+                var tag := BoxMesh.new()
+                tag.size = Vector3(0.75, 0.12, 0.5)
+                mesh = tag
+            2:
+                var cell_mesh := CylinderMesh.new()
+                cell_mesh.top_radius = 0.28
+                cell_mesh.bottom_radius = 0.28
+                cell_mesh.height = 0.72
+                mesh = cell_mesh
+            3:
+                var fragment := PrismMesh.new()
+                fragment.size = Vector3(0.62, 0.8, 0.62)
+                mesh = fragment
+            _:
+                var relay := SphereMesh.new()
+                relay.radius = 0.38
+                relay.height = 0.76
+                mesh = relay
         mesh_instance.mesh = mesh
         var mat := StandardMaterial3D.new()
         mat.albedo_color = item_colors[i % item_colors.size()]
@@ -380,13 +447,16 @@ func _spawn_monsters() -> void:
     var rng := RandomNumberGenerator.new()
     rng.seed = level_seed + 100 + level_index * 97
     var types := ["STALKER", "CRAWLER", "WATCHER", "HOLLOW", "WARDEN"]
+    var spawn_cells := walkable_cells.duplicate()
+    spawn_cells.erase(Vector2i(1, 1))
+    spawn_cells.erase(Vector2i(GRID_SIZE - 2, GRID_SIZE - 2))
+    spawn_cells = spawn_cells.filter(func(cell): return abs(cell.x - 1) + abs(cell.y - 1) > 3)
     for i in range(monster_count):
         var monster := CharacterBody3D.new()
         monster.name = types[(i + level_index) % types.size()]
-        var spawn_cells := walkable_cells.duplicate()
-        spawn_cells.erase(Vector2i(1, 1))
-        spawn_cells.erase(Vector2i(GRID_SIZE - 2, GRID_SIZE - 2))
-        var cell: Vector2i = spawn_cells[rng.randi_range(0, spawn_cells.size() - 1)]
+        var spawn_index := rng.randi_range(0, spawn_cells.size() - 1)
+        var cell: Vector2i = spawn_cells[spawn_index]
+        spawn_cells.remove_at(spawn_index)
         monster.position = Vector3(float(cell.x)*TILE, 0.1, float(cell.y)*TILE)
         var body_mesh := MeshInstance3D.new()
         var body_shape := CapsuleMesh.new()
@@ -395,7 +465,12 @@ func _spawn_monsters() -> void:
         body_mesh.mesh = body_shape
         body_mesh.position.y = 0.95 if monster.name != "CRAWLER" else 0.45
         var material := StandardMaterial3D.new()
-        material.albedo_color = Color("#24212c") if monster.name != "WATCHER" else Color("#3a1e31")
+        match monster.name:
+            "STALKER": material.albedo_color = Color("#25232d")
+            "CRAWLER": material.albedo_color = Color("#36303b")
+            "WATCHER": material.albedo_color = Color("#3a1e31")
+            "HOLLOW": material.albedo_color = Color("#303c3b")
+            _: material.albedo_color = Color("#34333a")
         material.emission_enabled = true
         material.emission = Color("#a53c70") * 0.18
         body_mesh.material_override = material
