@@ -1,0 +1,571 @@
+extends Control
+
+signal back_requested
+
+const TILE := 4.0
+const GRID_SIZE := 13
+const LEVELS: Array[Dictionary] = [
+    {"name":"LEVEL 0 — THE YELLOW HALLS","subtitle":"Fluorescent hum • damp carpet • something is moving","floor":"#9b8950","wall":"#c6b65d","light":"#fff0a6","fog":"#b7a66b","monsters":2,"items":2,"speed":3.2,"objective":"Find 2 fuses and reach the marked exit."},
+    {"name":"LEVEL 1 — THE SERVICE MAZE","subtitle":"Concrete corridors • pipes • emergency lighting","floor":"#555b61","wall":"#777f83","light":"#a9d9d1","fog":"#52656b","monsters":3,"items":3,"speed":3.7,"objective":"Collect 3 access tags to unlock the security door."},
+    {"name":"LEVEL 2 — THE FLOODED ROOMS","subtitle":"Shallow water • distant splashes • broken generators","floor":"#344e59","wall":"#526d72","light":"#79cbd0","fog":"#315b68","monsters":3,"items":3,"speed":3.9,"objective":"Recover 3 power cells and find the dry exit."},
+    {"name":"LEVEL 3 — THE ABANDONED MALL","subtitle":"Silent storefronts • red signs • long sightlines","floor":"#4a3e4e","wall":"#817080","light":"#e8a0bd","fog":"#65536a","monsters":4,"items":4,"speed":4.1,"objective":"Search for 4 key fragments while avoiding the Watchers."},
+    {"name":"LEVEL 4 — THE EXIT COMPLEX","subtitle":"Industrial chambers • alarm lights • final route","floor":"#30343e","wall":"#59616e","light":"#f0b36d","fog":"#444957","monsters":5,"items":5,"speed":4.4,"objective":"Activate 5 relay nodes, then escape the complex."}
+]
+
+var game_mode := "backrooms"
+var level_index := 0
+var collected := 0
+var required := 2
+var player: CharacterBody3D
+var camera: Camera3D
+var world: Node3D
+var viewport: SubViewport
+var viewport_container: SubViewportContainer
+var hud: Control
+var objective_label: Label
+var status_label: Label
+var level_label: Label
+var health_label: Label
+var crosshair: Label
+var monsters: Array[CharacterBody3D] = []
+var pickups: Dictionary = {}
+var exit_node: Node3D
+var exit_area: Area3D
+var remote_players: Dictionary = {}
+var touch_move := Vector2.ZERO
+var look_dragging := false
+var last_look := Vector2.ZERO
+var look_yaw := 0.0
+var look_pitch := 0.0
+var health := 100.0
+var stamina := 100.0
+var battery := 100.0
+var elapsed := 0.0
+var sync_timer := 0.0
+var level_seed := 4200
+var exit_unlocked := false
+var game_over := false
+var interact_button: Button
+var sprinting := false
+var move_buttons: Dictionary = {}
+
+func _ready() -> void:
+    _build_shell()
+    _start_level(0)
+    if NetworkManager.is_in_room():
+        NetworkManager.game_event_received.connect(_on_network_event)
+        status_label.text = "LAN co-op connected • exploring together"
+
+func _build_shell() -> void:
+    viewport_container = SubViewportContainer.new()
+    viewport_container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    viewport_container.stretch = true
+    add_child(viewport_container)
+    viewport = SubViewport.new()
+    viewport.size = Vector2i(1280, 800)
+    viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+    viewport.handle_input_locally = true
+    viewport_container.add_child(viewport)
+
+    hud = Control.new()
+    hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    add_child(hud)
+
+    var top := PanelContainer.new()
+    top.position = Vector2(14, 12)
+    top.custom_minimum_size = Vector2(480, 104)
+    hud.add_child(top)
+    var top_box := VBoxContainer.new()
+    top.add_child(top_box)
+    level_label = Label.new()
+    level_label.add_theme_font_size_override("font_size", 20)
+    top_box.add_child(level_label)
+    objective_label = Label.new()
+    objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    top_box.add_child(objective_label)
+    health_label = Label.new()
+    top_box.add_child(health_label)
+    status_label = Label.new()
+    status_label.position = Vector2(510, 20)
+    status_label.add_theme_color_override("font_color", Color("#9fffe0"))
+    hud.add_child(status_label)
+
+    crosshair = Label.new()
+    crosshair.text = "+"
+    crosshair.add_theme_font_size_override("font_size", 28)
+    crosshair.set_anchors_preset(Control.PRESET_CENTER)
+    crosshair.position = Vector2(-8, -16)
+    hud.add_child(crosshair)
+
+    var back := Button.new()
+    back.text = "← MENU"
+    back.position = Vector2(14, 126)
+    back.pressed.connect(func(): back_requested.emit())
+    hud.add_child(back)
+
+    var controls := Label.new()
+    controls.text = "MOVE: WASD / touch pad     LOOK: drag screen     INTERACT: button"
+    controls.position = Vector2(14, 168)
+    controls.add_theme_color_override("font_color", Color("#e7e5dc"))
+    hud.add_child(controls)
+
+    _add_touch_controls()
+
+func _add_touch_controls() -> void:
+    var pad := GridContainer.new()
+    pad.columns = 3
+    pad.position = Vector2(24, 610)
+    pad.add_theme_constant_override("h_separation", 6)
+    pad.add_theme_constant_override("v_separation", 6)
+    hud.add_child(pad)
+    _touch_button(pad, "", Vector2.ZERO)
+    _touch_button(pad, "▲", Vector2.UP)
+    _touch_button(pad, "", Vector2.ZERO)
+    _touch_button(pad, "◀", Vector2.LEFT)
+    _touch_button(pad, "▼", Vector2.DOWN)
+    _touch_button(pad, "▶", Vector2.RIGHT)
+
+    var actions := VBoxContainer.new()
+    actions.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+    actions.position = Vector2(-184, -190)
+    actions.add_theme_constant_override("separation", 8)
+    hud.add_child(actions)
+    var sprint_button := Button.new()
+    sprint_button.text = "SPRINT"
+    sprint_button.custom_minimum_size = Vector2(150, 54)
+    sprint_button.button_down.connect(func(): sprinting = true)
+    sprint_button.button_up.connect(func(): sprinting = false)
+    actions.add_child(sprint_button)
+    interact_button = Button.new()
+    interact_button.text = "INTERACT"
+    interact_button.custom_minimum_size = Vector2(150, 64)
+    interact_button.pressed.connect(_interact)
+    actions.add_child(interact_button)
+    var battery_button := Button.new()
+    battery_button.text = "FLASHLIGHT"
+    battery_button.custom_minimum_size = Vector2(150, 54)
+    battery_button.pressed.connect(_toggle_flashlight)
+    actions.add_child(battery_button)
+
+func _touch_button(parent: GridContainer, caption: String, direction: Vector2) -> void:
+    var button := Button.new()
+    button.text = caption
+    button.custom_minimum_size = Vector2(58, 54)
+    button.button_down.connect(func(): touch_move = direction)
+    button.button_up.connect(func(): if touch_move == direction: touch_move = Vector2.ZERO)
+    parent.add_child(button)
+
+func _start_level(index: int) -> void:
+    level_index = clampi(index, 0, LEVELS.size() - 1)
+    collected = 0
+    required = int(LEVELS[level_index].items)
+    exit_unlocked = false
+    game_over = false
+    health = 100.0
+    stamina = 100.0
+    battery = 100.0
+    elapsed = 0.0
+    for child in viewport.get_children():
+        child.queue_free()
+    monsters.clear()
+    pickups.clear()
+    remote_players.clear()
+    world = Node3D.new()
+    viewport.add_child(world)
+    _build_environment()
+    _build_maze()
+    _build_player()
+    _spawn_items()
+    _spawn_monsters()
+    _build_exit()
+    _refresh_hud()
+
+func _build_environment() -> void:
+    var level: Dictionary = LEVELS[level_index]
+    var environment := WorldEnvironment.new()
+    var env := Environment.new()
+    env.background_mode = Environment.BG_SKY
+    env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    env.ambient_light_color = Color(str(level.light)) * 0.32
+    env.ambient_light_energy = 0.65
+    env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    env.fog_enabled = true
+    env.fog_light_color = Color(str(level.fog))
+    env.fog_density = 0.028 + float(level_index) * 0.006
+    environment.environment = env
+    world.add_child(environment)
+    var sun := DirectionalLight3D.new()
+    sun.rotation_degrees = Vector3(-72, -24, 0)
+    sun.light_energy = 0.18
+    world.add_child(sun)
+
+func _build_maze() -> void:
+    var rng := RandomNumberGenerator.new()
+    rng.seed = level_seed + level_index * 7919
+    var open_cells: Array[Vector2i] = [Vector2i(1, 1)]
+    var visited: Dictionary = {Vector2i(1, 1): true}
+    var stack: Array[Vector2i] = [Vector2i(1, 1)]
+    var dirs: Array[Vector2i] = [Vector2i(2,0), Vector2i(-2,0), Vector2i(0,2), Vector2i(0,-2)]
+    while not stack.is_empty():
+        var current: Vector2i = stack[-1]
+        var options: Array[Vector2i] = []
+        for direction in dirs:
+            var next := current + direction
+            if next.x > 0 and next.y > 0 and next.x < GRID_SIZE - 1 and next.y < GRID_SIZE - 1 and not visited.has(next):
+                options.append(next)
+        if options.is_empty():
+            stack.pop_back()
+        else:
+            var next_cell: Vector2i = options[rng.randi_range(0, options.size() - 1)]
+            visited[next_cell] = true
+            visited[current + (next_cell - current) / 2] = true
+            open_cells.append(next_cell)
+            open_cells.append(current + (next_cell - current) / 2)
+            stack.append(next_cell)
+    for y in range(GRID_SIZE):
+        for x in range(GRID_SIZE):
+            var cell := Vector2i(x, y)
+            var center := Vector3(float(x) * TILE, 0, float(y) * TILE)
+            if visited.has(cell):
+                _add_box(world, center + Vector3(0, -0.18, 0), Vector3(TILE, 0.35, TILE), Color(str(LEVELS[level_index].floor)), true)
+                if rng.randf() < 0.11 and cell != Vector2i(1,1):
+                    _add_column(center + Vector3(0, 1.4, 0), Color(str(LEVELS[level_index].wall)).darkened(0.2))
+                if rng.randf() < 0.13:
+                    _add_ceiling_light(center + Vector3(0, 3.45, 0), Color(str(LEVELS[level_index].light)))
+            else:
+                _add_box(world, center + Vector3(0, 1.55, 0), Vector3(TILE, 3.2, TILE), Color(str(LEVELS[level_index].wall)), true)
+    # Exterior boundary and ceiling create a complete enclosed environment.
+    _add_box(world, Vector3(GRID_SIZE * TILE * 0.5, 3.35, GRID_SIZE * TILE * 0.5), Vector3(GRID_SIZE*TILE, 0.25, GRID_SIZE*TILE), Color(str(LEVELS[level_index].wall)).darkened(0.1), false)
+    _add_box(world, Vector3(GRID_SIZE*TILE*0.5, 1.5, -TILE*0.5), Vector3(GRID_SIZE*TILE, 3.2, 0.5), Color(str(LEVELS[level_index].wall)), true)
+    _add_box(world, Vector3(-TILE*0.5, 1.5, GRID_SIZE*TILE*0.5), Vector3(0.5, 3.2, GRID_SIZE*TILE), Color(str(LEVELS[level_index].wall)), true)
+    _add_box(world, Vector3(GRID_SIZE*TILE*0.5, 1.5, GRID_SIZE*TILE*TILE*0.5), Vector3(0.5, 3.2, GRID_SIZE*TILE), Color(str(LEVELS[level_index].wall)), true)
+    _add_box(world, Vector3(GRID_SIZE*TILE*0.5, 1.5, -TILE*0.5), Vector3(GRID_SIZE*TILE, 3.2, 0.5), Color(str(LEVELS[level_index].wall)), true)
+
+func _add_box(parent: Node3D, at: Vector3, dimensions: Vector3, tint: Color, solid: bool) -> void:
+    var mesh_instance := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = dimensions
+    mesh_instance.mesh = mesh
+    var material := StandardMaterial3D.new()
+    material.albedo_color = tint
+    material.roughness = 0.92
+    mesh_instance.material_override = material
+    mesh_instance.position = at
+    if solid:
+        var body := StaticBody3D.new()
+        body.position = at
+        var collision := CollisionShape3D.new()
+        var shape := BoxShape3D.new()
+        shape.size = dimensions
+        collision.shape = shape
+        body.add_child(collision)
+        parent.add_child(body)
+        mesh_instance.position = Vector3.ZERO
+        body.add_child(mesh_instance)
+    else:
+        parent.add_child(mesh_instance)
+
+func _add_column(at: Vector3, tint: Color) -> void:
+    _add_box(world, at, Vector3(0.55, 2.8, 0.55), tint, true)
+
+func _add_ceiling_light(at: Vector3, tint: Color) -> void:
+    var fixture := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = Vector3(1.4, 0.08, 0.55)
+    fixture.mesh = mesh
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = tint
+    mat.emission_enabled = true
+    mat.emission = tint * 0.65
+    fixture.material_override = mat
+    fixture.position = at
+    world.add_child(fixture)
+    var light := OmniLight3D.new()
+    light.position = at + Vector3(0, -0.18, 0)
+    light.light_color = tint
+    light.light_energy = 1.4
+    light.omni_range = 8.5
+    world.add_child(light)
+
+func _build_player() -> void:
+    player = CharacterBody3D.new()
+    player.position = Vector3(TILE, 0.2, TILE)
+    var collision := CollisionShape3D.new()
+    var capsule := CapsuleShape3D.new()
+    capsule.radius = 0.38
+    capsule.height = 1.75
+    collision.shape = capsule
+    collision.position.y = 0.88
+    player.add_child(collision)
+    camera = Camera3D.new()
+    camera.position.y = 1.55
+    camera.fov = 78.0
+    player.add_child(camera)
+    var flashlight := SpotLight3D.new()
+    flashlight.name = "Flashlight"
+    flashlight.position = Vector3(0, 1.42, -0.12)
+    flashlight.rotation_degrees.x = -5
+    flashlight.light_energy = 2.4
+    flashlight.spot_range = 19.0
+    flashlight.spot_angle = 34.0
+    flashlight.visible = true
+    camera.add_child(flashlight)
+    world.add_child(player)
+    camera.current = true
+
+func _spawn_items() -> void:
+    var candidates: Array[Vector2i] = []
+    for y in range(1, GRID_SIZE - 1):
+        for x in range(1, GRID_SIZE - 1):
+            if (x % 2 == 1 or y % 2 == 1) and Vector2i(x,y) != Vector2i(1,1):
+                candidates.append(Vector2i(x,y))
+    candidates.shuffle()
+    var item_colors: Array[Color] = [Color("#ffe36e"), Color("#74e6ff"), Color("#a4ff9b"), Color("#ff9ecb"), Color("#e4d2ff")]
+    for i in range(required):
+        var cell: Vector2i = candidates[i]
+        var item := Area3D.new()
+        item.name = "Objective_%d" % i
+        item.position = Vector3(float(cell.x)*TILE, 0.75, float(cell.y)*TILE)
+        var mesh_instance := MeshInstance3D.new()
+        var mesh := PrismMesh.new()
+        mesh.size = Vector3(0.62, 0.8, 0.62)
+        mesh_instance.mesh = mesh
+        var mat := StandardMaterial3D.new()
+        mat.albedo_color = item_colors[i % item_colors.size()]
+        mat.emission_enabled = true
+        mat.emission = mat.albedo_color * 0.8
+        mesh_instance.material_override = mat
+        item.add_child(mesh_instance)
+        var collision := CollisionShape3D.new()
+        var sphere := SphereShape3D.new()
+        sphere.radius = 1.0
+        collision.shape = sphere
+        item.add_child(collision)
+        item.set_meta("item_id", i)
+        item.body_entered.connect(_on_item_collected.bind(i))
+        world.add_child(item)
+        pickups[i] = item
+
+func _spawn_monsters() -> void:
+    var rng := RandomNumberGenerator.new()
+    rng.seed = level_seed + 100 + level_index * 97
+    var types := ["STALKER", "CRAWLER", "WATCHER", "HOLLOW", "WARDEN"]
+    for i in range(int(LEVELS[level_index].monsters)):
+        var monster := CharacterBody3D.new()
+        monster.name = types[(i + level_index) % types.size()]
+        var cell := Vector2i(rng.randi_range(3, GRID_SIZE-2), rng.randi_range(3, GRID_SIZE-2))
+        monster.position = Vector3(float(cell.x)*TILE, 0.1, float(cell.y)*TILE)
+        var body_mesh := MeshInstance3D.new()
+        var body_shape := CapsuleMesh.new()
+        body_shape.radius = 0.48 if monster.name != "CRAWLER" else 0.62
+        body_shape.height = 1.9 if monster.name != "CRAWLER" else 0.9
+        body_mesh.mesh = body_shape
+        body_mesh.position.y = 0.95 if monster.name != "CRAWLER" else 0.45
+        var material := StandardMaterial3D.new()
+        material.albedo_color = Color("#24212c") if monster.name != "WATCHER" else Color("#3a1e31")
+        material.emission_enabled = true
+        material.emission = Color("#a53c70") * 0.18
+        body_mesh.material_override = material
+        monster.add_child(body_mesh)
+        var head := MeshInstance3D.new()
+        var head_mesh := SphereMesh.new()
+        head_mesh.radius = 0.25
+        head_mesh.height = 0.5
+        head.mesh = head_mesh
+        head.position = Vector3(0, 1.85, -0.08)
+        var eye_mat := StandardMaterial3D.new()
+        eye_mat.albedo_color = Color("#f2d9a0")
+        eye_mat.emission_enabled = true
+        eye_mat.emission = Color("#f2d9a0") * 0.4
+        head.material_override = eye_mat
+        monster.add_child(head)
+        var collision := CollisionShape3D.new()
+        var capsule := CapsuleShape3D.new()
+        capsule.radius = 0.42
+        capsule.height = 1.8
+        collision.shape = capsule
+        collision.position.y = 0.9
+        monster.add_child(collision)
+        world.add_child(monster)
+        monsters.append(monster)
+
+func _build_exit() -> void:
+    exit_node = Node3D.new()
+    exit_node.position = Vector3((GRID_SIZE-2)*TILE, 0, (GRID_SIZE-2)*TILE)
+    var door := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = Vector3(1.5, 2.7, 0.25)
+    door.mesh = mesh
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = Color("#4c5c6c")
+    mat.emission_enabled = true
+    mat.emission = Color("#55d8ff") * 0.25
+    door.material_override = mat
+    door.position.y = 1.35
+    exit_node.add_child(door)
+    world.add_child(exit_node)
+
+func _on_item_collected(body: Node3D, item_id: int) -> void:
+    if body != player or not pickups.has(item_id):
+        return
+    pickups[item_id].queue_free()
+    pickups.erase(item_id)
+    collected += 1
+    _refresh_hud()
+    if NetworkManager.is_in_room():
+        NetworkManager.send_game_event("adv_pickup", {"item": item_id, "level": level_index})
+
+func _interact() -> void:
+    if game_over or player == null:
+        return
+    if player.global_position.distance_to(exit_node.global_position) < 3.5:
+        if collected >= required:
+            if level_index == LEVELS.size() - 1:
+                game_over = true
+                status_label.text = "YOU ESCAPED • ALL FIVE LEVELS COMPLETE"
+                objective_label.text = "The signal is clear. You found the way out."
+            else:
+                if NetworkManager.is_in_room():
+                    NetworkManager.send_game_event("adv_level", {"level": level_index + 1})
+                _start_level(level_index + 1)
+        else:
+            status_label.text = "Exit locked • %d more objective item(s)" % (required-collected)
+    else:
+        status_label.text = "Find the glowing objective items, then return to the exit."
+
+func _toggle_flashlight() -> void:
+    if camera == null or battery <= 0:
+        status_label.text = "Flashlight battery depleted."
+        return
+    var light := camera.get_node_or_null("Flashlight") as SpotLight3D
+    if light:
+        light.visible = not light.visible
+
+func _refresh_hud() -> void:
+    var level: Dictionary = LEVELS[level_index]
+    level_label.text = "THE BACKROOMS  •  %s" % level.name
+    objective_label.text = "%s\n%s  %d / %d" % [level.subtitle, level.objective, collected, required]
+    health_label.text = "Condition %d%%   Stamina %d%%   Battery %d%%" % [int(health), int(stamina), int(battery)]
+    if status_label.text.is_empty():
+        status_label.text = "Explore carefully. Listen for movement."
+
+func _process(delta: float) -> void:
+    if player == null or game_over:
+        return
+    elapsed += delta
+    _move_player(delta)
+    _update_monsters(delta)
+    battery = maxf(0.0, battery - delta * 0.12)
+    if int(elapsed) % 12 == 0 and fmod(elapsed, 1.0) < delta:
+        _refresh_hud()
+    sync_timer += delta
+    if NetworkManager.is_in_room() and sync_timer >= 0.12:
+        sync_timer = 0.0
+        NetworkManager.send_game_event("adv_player", {"level": level_index, "x": player.position.x, "y": player.position.y, "z": player.position.z, "yaw": look_yaw})
+
+func _move_player(delta: float) -> void:
+    var input_vector := touch_move
+    input_vector.x += Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left")
+    input_vector.y += Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up")
+    if Input.is_key_pressed(KEY_W): input_vector.y -= 1.0
+    if Input.is_key_pressed(KEY_S): input_vector.y += 1.0
+    if Input.is_key_pressed(KEY_A): input_vector.x -= 1.0
+    if Input.is_key_pressed(KEY_D): input_vector.x += 1.0
+    input_vector = input_vector.limit_length()
+    var direction := (player.transform.basis * Vector3(input_vector.x, 0, input_vector.y)).normalized()
+    var wants_sprint := sprinting or Input.is_key_pressed(KEY_SHIFT)
+    var speed := 5.0 if wants_sprint and stamina > 1.0 else 3.2
+    if wants_sprint and input_vector.length() > 0.1:
+        stamina = maxf(0.0, stamina - delta * 23.0)
+    else:
+        stamina = minf(100.0, stamina + delta * 12.0)
+    player.velocity.x = direction.x * speed
+    player.velocity.z = direction.z * speed
+    player.velocity.y -= 18.0 * delta
+    player.move_and_slide()
+
+func _update_monsters(delta: float) -> void:
+    for monster in monsters:
+        if not is_instance_valid(monster):
+            continue
+        var offset := player.global_position - monster.global_position
+        var distance := Vector2(offset.x, offset.z).length()
+        if distance < 17.0:
+            var direction := Vector3(offset.x, 0, offset.z).normalized()
+            var monster_speed := float(LEVELS[level_index].speed)
+            if monster.name == "CRAWLER": monster_speed *= 0.78
+            monster.velocity.x = direction.x * monster_speed
+            monster.velocity.z = direction.z * monster_speed
+            monster.velocity.y -= 18.0 * delta
+            monster.move_and_slide()
+            monster.look_at(Vector3(player.global_position.x, monster.global_position.y, player.global_position.z))
+            if distance < 1.35:
+                health = maxf(0.0, health - delta * 22.0)
+                status_label.text = "A creature is close! Break line of sight and move away."
+                if health <= 0.0:
+                    _caught()
+        else:
+            monster.velocity = Vector3.ZERO
+
+func _caught() -> void:
+    game_over = true
+    status_label.text = "CAUGHT • TRY THE LEVEL AGAIN"
+    objective_label.text = "Your run has ended. Restart this level to try another route."
+    var retry := Button.new()
+    retry.text = "RETRY LEVEL"
+    retry.position = Vector2(540, 440)
+    retry.custom_minimum_size = Vector2(200, 70)
+    retry.pressed.connect(func(): retry.queue_free(); _start_level(level_index))
+    hud.add_child(retry)
+
+func _on_network_event(peer_id: int, event_name: String, payload: Dictionary) -> void:
+    if peer_id == multiplayer.get_unique_id():
+        return
+    if event_name == "adv_player" and int(payload.get("level", -1)) == level_index:
+        if not remote_players.has(peer_id):
+            var avatar := MeshInstance3D.new()
+            var mesh := CapsuleMesh.new()
+            mesh.radius = 0.36
+            mesh.height = 1.7
+            avatar.mesh = mesh
+            var mat := StandardMaterial3D.new()
+            mat.albedo_color = Color("#42d9ff")
+            avatar.material_override = mat
+            world.add_child(avatar)
+            remote_players[peer_id] = avatar
+        var remote: MeshInstance3D = remote_players[peer_id]
+        remote.position = Vector3(float(payload.get("x",0.0)), 0.9, float(payload.get("z",0.0)))
+        remote.rotation.y = float(payload.get("yaw",0.0))
+    elif event_name == "adv_pickup" and int(payload.get("level",-1)) == level_index:
+        var item_id := int(payload.get("item",-1))
+        if pickups.has(item_id):
+            pickups[item_id].queue_free()
+            pickups.erase(item_id)
+            collected += 1
+            _refresh_hud()
+    elif event_name == "adv_level":
+        var target := int(payload.get("level", level_index))
+        if target > level_index and target < LEVELS.size():
+            _start_level(target)
+
+func _unhandled_input(event: InputEvent) -> void:
+    if event is InputEventScreenTouch:
+        if event.pressed:
+            look_dragging = true
+            last_look = event.position
+        else:
+            look_dragging = false
+    elif event is InputEventScreenDrag and look_dragging:
+        _apply_look(event.relative)
+    elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+        look_dragging = event.pressed
+        last_look = event.position
+    elif event is InputEventMouseMotion and look_dragging:
+        _apply_look(event.relative)
+
+func _apply_look(relative: Vector2) -> void:
+    look_yaw -= relative.x * 0.003
+    look_pitch = clampf(look_pitch - relative.y * 0.003, -1.15, 1.15)
+    if player:
+        player.rotation.y = look_yaw
+        camera.rotation.x = look_pitch
