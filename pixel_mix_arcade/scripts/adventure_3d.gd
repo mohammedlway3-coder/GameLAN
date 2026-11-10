@@ -28,6 +28,10 @@ var level_label: Label
 var health_label: Label
 var crosshair: Label
 var monsters: Array[CharacterBody3D] = []
+var monster_health: Dictionary = {}
+var monster_count := 2
+var energy := 100.0
+var shot_cooldown := 0.0
 var pickups: Dictionary = {}
 var exit_node: Node3D
 var exit_area: Area3D
@@ -138,6 +142,12 @@ func _add_touch_controls() -> void:
     sprint_button.button_down.connect(func(): sprinting = true)
     sprint_button.button_up.connect(func(): sprinting = false)
     actions.add_child(sprint_button)
+    if game_mode == "neon_breach":
+        var shoot_button := Button.new()
+        shoot_button.text = "PULSE SHOT"
+        shoot_button.custom_minimum_size = Vector2(150, 60)
+        shoot_button.pressed.connect(_shoot)
+        actions.add_child(shoot_button)
     interact_button = Button.new()
     interact_button.text = "INTERACT"
     interact_button.custom_minimum_size = Vector2(150, 64)
@@ -166,7 +176,10 @@ func _set_touch_direction(direction: Vector2, pressed: bool) -> void:
 func _start_level(index: int) -> void:
     level_index = clampi(index, 0, LEVELS.size() - 1)
     collected = 0
-    required = int(LEVELS[level_index].items)
+    required = 3 if game_mode == "night_shift" or game_mode == "neon_breach" else int(LEVELS[level_index].items)
+    monster_count = 3 if game_mode == "night_shift" else (6 if game_mode == "neon_breach" else int(LEVELS[level_index].monsters))
+    energy = 100.0
+    monster_health.clear()
     exit_unlocked = false
     game_over = false
     health = 100.0
@@ -335,6 +348,7 @@ func _spawn_items() -> void:
     var candidates := walkable_cells.duplicate()
     candidates.erase(Vector2i(1, 1))
     candidates.erase(Vector2i(GRID_SIZE - 2, GRID_SIZE - 2))
+    seed(level_seed + 200 + level_index)
     candidates.shuffle()
     var item_colors: Array[Color] = [Color("#ffe36e"), Color("#74e6ff"), Color("#a4ff9b"), Color("#ff9ecb"), Color("#e4d2ff")]
     for i in range(required):
@@ -366,7 +380,7 @@ func _spawn_monsters() -> void:
     var rng := RandomNumberGenerator.new()
     rng.seed = level_seed + 100 + level_index * 97
     var types := ["STALKER", "CRAWLER", "WATCHER", "HOLLOW", "WARDEN"]
-    for i in range(int(LEVELS[level_index].monsters)):
+    for i in range(monster_count):
         var monster := CharacterBody3D.new()
         monster.name = types[(i + level_index) % types.size()]
         var spawn_cells := walkable_cells.duplicate()
@@ -405,8 +419,10 @@ func _spawn_monsters() -> void:
         collision.shape = capsule
         collision.position.y = 0.9
         monster.add_child(collision)
+        monster.set_meta("monster_id", i)
         world.add_child(monster)
         monsters.append(monster)
+        monster_health[i] = 2 if game_mode == "neon_breach" else 1
 
 func _build_exit() -> void:
     exit_node = Node3D.new()
@@ -438,19 +454,45 @@ func _interact() -> void:
     if game_over or player == null:
         return
     if player.global_position.distance_to(exit_node.global_position) < 3.5:
-        if collected >= required:
-            if level_index == LEVELS.size() - 1:
+        if collected >= required and (game_mode != "neon_breach" or monsters.is_empty()):
+            if game_mode == "night_shift" or level_index == LEVELS.size() - 1:
                 game_over = true
-                status_label.text = "YOU ESCAPED • ALL FIVE LEVELS COMPLETE"
+                status_label.text = "MISSION COMPLETE • YOU MADE IT OUT"
                 objective_label.text = "The signal is clear. You found the way out."
             else:
                 if NetworkManager.is_in_room():
                     NetworkManager.send_game_event("adv_level", {"level": level_index + 1})
                 _start_level(level_index + 1)
         else:
-            status_label.text = "Exit locked • %d more objective item(s)" % (required-collected)
+            var remaining := "%d more objective item(s)" % (required-collected) if collected < required else "%d threat(s) remaining" % monsters.size()
+            status_label.text = "Exit locked • " + remaining
     else:
         status_label.text = "Find the glowing objective items, then return to the exit."
+
+func _shoot() -> void:
+    if game_mode != "neon_breach" or shot_cooldown > 0.0 or energy < 8.0 or player == null:
+        return
+    shot_cooldown = 0.32
+    energy -= 8.0
+    var origin := camera.global_position
+    var destination := origin - camera.global_transform.basis.z * 32.0
+    var query := PhysicsRayQueryParameters3D.create(origin, destination)
+    query.exclude = [player.get_rid()]
+    var hit := world.get_world_3d().direct_space_state.intersect_ray(query)
+    if not hit.is_empty() and hit.collider is CharacterBody3D:
+        var target: CharacterBody3D = hit.collider
+        if monsters.has(target):
+            var monster_id := int(target.get_meta("monster_id", -1))
+            monster_health[monster_id] = int(monster_health.get(monster_id, 1)) - 1
+            status_label.text = "Pulse hit confirmed."
+            if int(monster_health[monster_id]) <= 0:
+                target.queue_free()
+                monsters.erase(target)
+                monster_health.erase(monster_id)
+                status_label.text = "Threat neutralized • %d remaining" % monsters.size()
+                if NetworkManager.is_in_room():
+                    NetworkManager.send_game_event("adv_enemy_down", {"monster": monster_id, "level": level_index})
+    _refresh_hud()
 
 func _toggle_flashlight() -> void:
     if camera == null or battery <= 0:
@@ -462,9 +504,13 @@ func _toggle_flashlight() -> void:
 
 func _refresh_hud() -> void:
     var level: Dictionary = LEVELS[level_index]
-    level_label.text = "THE BACKROOMS  •  %s" % level.name
-    objective_label.text = "%s\n%s  %d / %d" % [level.subtitle, level.objective, collected, required]
-    health_label.text = "Condition %d%%   Stamina %d%%   Battery %d%%" % [int(health), int(stamina), int(battery)]
+    var game_title := "THE BACKROOMS" if game_mode == "backrooms" else ("NIGHT SHIFT: BLACKOUT" if game_mode == "night_shift" else "NEON BREACH")
+    level_label.text = "%s  •  %s" % [game_title, level.name]
+    var objective := str(level.objective)
+    if game_mode == "night_shift": objective = "Restore 3 emergency breakers and reach the exit."
+    if game_mode == "neon_breach": objective = "Collect 3 energy cores and clear the arena threats."
+    objective_label.text = "%s\n%s  %d / %d" % [level.subtitle, objective, collected, required]
+    health_label.text = "Condition %d%%   Stamina %d%%   Battery %d%%   Energy %d%%" % [int(health), int(stamina), int(battery), int(energy)]
     if status_label.text.is_empty():
         status_label.text = "Explore carefully. Listen for movement."
 
@@ -475,6 +521,8 @@ func _process(delta: float) -> void:
     _move_player(delta)
     _update_monsters(delta)
     battery = maxf(0.0, battery - delta * 0.12)
+    energy = minf(100.0, energy + delta * 5.0)
+    shot_cooldown = maxf(0.0, shot_cooldown - delta)
     if int(elapsed) % 12 == 0 and fmod(elapsed, 1.0) < delta:
         _refresh_hud()
     sync_timer += delta
@@ -568,6 +616,14 @@ func _on_network_event(peer_id: int, event_name: String, payload: Dictionary) ->
             pickups.erase(item_id)
             collected += 1
             _refresh_hud()
+    elif event_name == "adv_enemy_down" and int(payload.get("level",-1)) == level_index:
+        var defeated_id := int(payload.get("monster", -1))
+        for monster in monsters.duplicate():
+            if int(monster.get_meta("monster_id", -2)) == defeated_id:
+                monster.queue_free()
+                monsters.erase(monster)
+                monster_health.erase(defeated_id)
+                break
     elif event_name == "adv_level":
         var target := int(payload.get("level", level_index))
         if target > level_index and target < LEVELS.size():
