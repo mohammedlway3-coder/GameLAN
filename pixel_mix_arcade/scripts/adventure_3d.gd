@@ -222,6 +222,15 @@ func _play_level_briefing() -> void:
         "Your suit telemetry is linked. Collect %d Hydrite samples." % required,
         "Warning: each recovered sample weakens the local structure. Reach the quota, then run for extraction."
     ]
+    match level_index:
+        1:
+            lines.append("FIELD NOTE: Service pipes are carrying a pulse that does not match any pump cycle.")
+        2:
+            lines.append("FIELD NOTE: The water is shallow, but the sonar keeps returning a second set of footsteps.")
+        3:
+            lines.append("FIELD NOTE: Storefront mannequins are facing the corridor now. They were not facing it on entry.")
+        4:
+            lines.append("A.S.D. CONTROL: Final threshold. We are receiving your voice twice. Only one signal is coming from your suit.")
     _play_cutscene("THRESHOLD %02d — %s" % [level_index, str(LEVELS[level_index].name)], lines, 2.2)
 
 func _add_touch_controls() -> void:
@@ -873,6 +882,12 @@ func _radio_moment() -> void:
         "A.S.D. CONTROL: Stay focused. Your team is still on the channel.",
         "SUIT LOG: Hydrite resonance is interfering with spatial readings."
     ]
+    if level_index == 2:
+        messages.append("SUIT LOG: Water movement detected behind the operative. No contact visible.")
+    elif level_index == 3:
+        messages.append("OPERATIVE: The shop lights are turning on behind me. One by one.")
+    elif level_index == 4:
+        messages.append("A.S.D. CONTROL: Do not answer the second voice. It is not on our channel.")
     status_label.text = messages[randi_range(0, messages.size() - 1)]
 
 func _destabilization_failure() -> void:
