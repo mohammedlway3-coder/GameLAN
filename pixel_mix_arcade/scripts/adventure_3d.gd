@@ -537,7 +537,7 @@ func _spawn_items() -> void:
         var swap_cell: Vector2i = candidates[i]
         candidates[i] = candidates[swap_index]
         candidates[swap_index] = swap_cell
-    var item_colors: Array[Color] = [Color("#ffe36e"), Color("#74e6ff"), Color("#a4ff9b"), Color("#ff9ecb"), Color("#e4d2ff")]
+    var item_colors: Array[Color] = [Color("#75f2dd"), Color("#66c7d8"), Color("#a0f0ca"), Color("#77d8ff"), Color("#a5e8e2")]
     for i in range(required):
         var cell: Vector2i = candidates[i]
         var item := Area3D.new()
@@ -1163,6 +1163,8 @@ func _on_network_event(peer_id: int, event_name: String, payload: Dictionary) ->
             _start_level(target)
 
 func _unhandled_input(event: InputEvent) -> void:
+    if cutscene_busy or game_over:
+        return
     if event is InputEventScreenTouch:
         if event.pressed:
             look_dragging = true
