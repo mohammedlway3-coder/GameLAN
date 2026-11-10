@@ -52,6 +52,7 @@ var extraction_timer := 0.0
 var radio_timer := 0.0
 var cutscene_busy := false
 var cutscene_skip_requested := false
+var cutscene_tween: Tween
 var cutscene_overlay: ColorRect
 var cutscene_heading: Label
 var cutscene_body: Label
@@ -158,7 +159,7 @@ func _build_cinematic_overlay() -> void:
     cutscene_skip = Button.new()
     cutscene_skip.text = "SKIP BRIEFING"
     cutscene_skip.custom_minimum_size = Vector2(180, 52)
-    cutscene_skip.pressed.connect(func(): cutscene_skip_requested = true)
+    cutscene_skip.pressed.connect(_skip_cutscene)
     panel.add_child(cutscene_skip)
     extraction_warning = Label.new()
     extraction_warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -173,18 +174,35 @@ func _build_cinematic_overlay() -> void:
 func _play_cutscene(title: String, lines: Array[String], seconds_per_line: float = 2.6) -> void:
     if cutscene_overlay == null:
         return
+    if cutscene_tween and cutscene_tween.is_running():
+        cutscene_tween.kill()
     cutscene_busy = true
     cutscene_skip_requested = false
     cutscene_heading.text = title
     cutscene_overlay.visible = true
     cutscene_skip.visible = true
+    cutscene_body.modulate.a = 0.0
+    cutscene_tween = create_tween()
     for line in lines:
-        if cutscene_skip_requested:
-            break
-        cutscene_body.text = line
-        await get_tree().create_timer(seconds_per_line).timeout
+        cutscene_tween.tween_callback(_set_cutscene_line.bind(line))
+        cutscene_tween.tween_property(cutscene_body, "modulate:a", 1.0, 0.25)
+        cutscene_tween.tween_interval(seconds_per_line)
+        cutscene_tween.tween_property(cutscene_body, "modulate:a", 0.0, 0.2)
+    cutscene_tween.tween_callback(_finish_cutscene)
+
+func _set_cutscene_line(line: String) -> void:
+    cutscene_body.text = line
+
+func _skip_cutscene() -> void:
+    cutscene_skip_requested = true
+    if cutscene_tween and cutscene_tween.is_running():
+        cutscene_tween.kill()
+    _finish_cutscene()
+
+func _finish_cutscene() -> void:
     cutscene_overlay.visible = false
     cutscene_busy = false
+    cutscene_tween = null
 
 func _play_opening_briefing() -> void:
     var lines: Array[String] = [
@@ -195,7 +213,7 @@ func _play_opening_briefing() -> void:
         "Stay with your unit. Trust your instruments. If the radio repeats a message, report it. Do not follow voices that have no signal source.",
         "A.S.D. CONTROL: Your entry window is open. Good luck, operative."
     ]
-    await _play_cutscene("A.S.D. FIELD BRIEFING", lines, 2.7)
+    _play_cutscene("A.S.D. FIELD BRIEFING", lines, 2.7)
 
 func _play_level_briefing() -> void:
     var lines: Array[String] = [
@@ -203,7 +221,7 @@ func _play_level_briefing() -> void:
         "Your suit telemetry is linked. Collect %d Hydrite samples." % required,
         "Warning: each recovered sample weakens the local structure. Reach the quota, then run for extraction."
     ]
-    await _play_cutscene("THRESHOLD %02d — %s" % [level_index, str(LEVELS[level_index].name)], lines, 2.2)
+    _play_cutscene("THRESHOLD %02d — %s" % [level_index, str(LEVELS[level_index].name)], lines, 2.2)
 
 func _add_touch_controls() -> void:
     var pad := GridContainer.new()
