@@ -3,6 +3,8 @@ extends Control
 const Catalog = preload("res://scripts/game_catalog.gd")
 const ArcadeGame = preload("res://scripts/arcade_game.gd")
 const TycoonGame = preload("res://scripts/tycoon_3d.gd")
+const AdventureGame = preload("res://scripts/adventure_3d.gd")
+const AdventureGame = preload("res://scripts/adventure_3d.gd")
 
 var menu_root: Control
 var game_root: Control
@@ -181,6 +183,17 @@ func _populate_catalog() -> void:
         for game_data in community_cards:
             _add_game_card(community_grid, game_data, false)
         catalog_groups.append({"header": community_header, "grid": community_grid})
+
+    var adventure_header := _add_section_title(catalog_sections, "⚠️  3D ACTION & HORROR")
+    var adventure_grid := GridContainer.new()
+    adventure_grid.columns = 2
+    adventure_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    adventure_grid.add_theme_constant_override("h_separation", 10)
+    adventure_grid.add_theme_constant_override("v_separation", 10)
+    catalog_sections.add_child(adventure_grid)
+    for adventure_data in Catalog.ADVENTURE_3D:
+        _add_game_card(adventure_grid, adventure_data, true)
+    catalog_groups.append({"header": adventure_header, "grid": adventure_grid})
 
     var worlds_header := _add_section_title(catalog_sections, "🌌  3D WORLDS & TYCOONS")
     var world_grid := GridContainer.new()
@@ -362,7 +375,10 @@ func _open_game(data: Dictionary, is_3d: bool) -> void:
     game_root.visible = true
     for child in game_root.get_children():
         child.queue_free()
-    if is_3d:
+    if str(data.get("engine", "")) == "adventure3d":
+        current_game = AdventureGame.new()
+        current_game.game_mode = str(data.get("mode", "backrooms"))
+    elif is_3d:
         current_game = TycoonGame.new()
         current_game.world_id = data.id
         if data.has("is_mod") and bool(data.is_mod):

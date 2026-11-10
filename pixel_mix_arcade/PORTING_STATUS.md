@@ -1,6 +1,6 @@
 # Pixel Mix Arcade — porting checklist
 
-Last updated: 2026-11-09
+Last updated: 2026-11-10
 
 ## Latest bug-fix pass
 
@@ -12,6 +12,24 @@ Last updated: 2026-11-09
 - [x] Refresh tycoon owned counts, upgrade prices, affordability, income and rebirth labels dynamically
 - [x] Port first playable versions of Dodge Rain, Fruit Catcher, Dino Runner and Whack-a-Mole
 - [ ] Run Godot parser/editor validation and test on the target Android tablet
+
+## 3D action and horror expansion — first playable pass
+
+- [x] Reframe The Backrooms as **A.S.D. — Anomalous Survey Division: Operation Hydrite**, a five-threshold extraction campaign.
+- [x] Add five distinct level palettes, seeded layouts, escalating creature counts and level-specific environmental props.
+- [x] Make Hydrite the central objective: recover each threshold's quota, trigger structural destabilization, then reach the extraction door before the countdown expires.
+- [x] Add first-person 3D movement, touch controls, drag-look, sprint stamina, flashlight battery, a marked extraction beacon and retry flow.
+- [x] Add optional field supplies: battery cells, suit patches and stabilizer charges that extend the escape window.
+- [x] Add five creature archetypes with distinct procedural silhouettes and grid pathfinding.
+- [x] Add skippable cinematic briefing cards, threshold-specific radio moments, extraction dialogue and a five-level ending sequence.
+- [x] Add non-flashing destabilization feedback through fog density, subtle camera movement, lighting changes and more aggressive pursuit.
+- [x] Add Night Shift: Blackout as a short horror mission using the survival framework.
+- [x] Add Neon Breach as a five-sector first-person action variant with pulse-blaster combat, enemy-clearing objectives and a final Warden boss.
+- [x] Add optional LAN player-presence, objective pickup, enemy defeat and level-transition events for these adventure modes.
+- [ ] Replace procedural placeholder geometry with authored high-detail environment and monster assets, full character animation, spatial audio, music, and polished cinematic camera sequences.
+- [ ] Validate the generated mazes, AI, touch controls and co-op event flow in Godot and on two Android devices.
+
+The Backrooms now follows a complete first-pass extraction loop: collect the Hydrite quota, trigger a timed destabilization phase, then sprint to the beacon while the creatures pursue more aggressively. Optional battery, medical and stabilizer supplies support the run. Story delivery currently uses skippable, tween-driven briefing/cinematic cards and radio text; these are not yet fully animated 3D cinematics with recorded voice acting. Environments and creature silhouettes remain procedural placeholder geometry rather than final high-art assets. Co-op synchronizes selected player and objective events, but is not yet a fully authoritative shared simulation or complete lobby/ready flow. No Godot runtime or Android device test has been run in this environment.
 
 ## Latest batch
 
@@ -43,7 +61,7 @@ The uploaded HTML source identifies a catalogue of arcade minigames and five 3D 
 - [x] Add Theme Park Tycoon-style park entry pricing, visitor needs/happiness, services, cleanliness/rating and a starter mission
 - [ ] Expand world-specific building models, placement/build mode, animations and deeper progression
 - [x] Load and validate JSON tycoon, minigame-pack, and home-page theme definitions
-- [ ] Connect each game to game-specific LAN state synchronization
+- [ ] Complete authoritative game-specific LAN state synchronization across every game
 - [ ] Add LAN lobby roster/ready UI and per-game multiplayer rules
 - [ ] Run Godot editor validation and two-device testing
 - [ ] Configure Android export preset, app icon, package ID and signing

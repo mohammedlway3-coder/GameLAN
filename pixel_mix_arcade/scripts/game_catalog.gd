@@ -58,6 +58,12 @@ const MINI_GAMES: Array[Dictionary] = [
     {"id":"quiz","icon":"🧠","name":"Quick Quiz","description":"Answer a short set of trivia questions.","kind":"quiz"}
 ]
 
+const ADVENTURE_3D: Array[Dictionary] = [
+    {"id":"backrooms_5","icon":"🟨","name":"THE BACKROOMS: OPERATION HYDRITE","description":"A.S.D. hazmat operatives recover Hydrite across five unstable thresholds. Meet each quota, then outrun the collapse and the creatures. Optional LAN co-op.","kind":"horror","engine":"adventure3d","mode":"backrooms"},
+    {"id":"night_shift","icon":"🌘","name":"Night Shift: Blackout","description":"Restore emergency power in a dark facility while three roaming creatures search the halls. Optional LAN co-op.","kind":"horror","engine":"adventure3d","mode":"night_shift"},
+    {"id":"neon_breach","icon":"⚡","name":"Neon Breach","description":"First-person sci-fi action across five enemy-filled sectors. Use a pulse blaster, collect energy cores and escape. Optional LAN co-op.","kind":"action","engine":"adventure3d","mode":"neon_breach"},
+]
+
 const WORLDS_3D: Array[Dictionary] = [
     {"id":"pizza3d","icon":"🍕","name":"Pizza Empire 3D","description":"Build a pizza city and grow your restaurant empire.","currency":"$","tap":"BAKE","color":Color("#e0473a"),"buildings":["Pizza Oven","Pastry Shop","Delivery Bike","Pizzeria Chain","Pizza Factory","Pizza HQ Tower"]},
     {"id":"farm3d","icon":"🚜","name":"Farm Simulator 3D","description":"Grow crops, raise animals and expand your farm.","currency":"$","tap":"HARVEST","color":Color("#ffd65a"),"buildings":["Crop Patch","Chicken Coop","Red Barn","Grain Silo","Tractor","Mega Greenhouse"]},
