@@ -37,6 +37,7 @@ var pickups: Dictionary = {}
 var exit_node: Node3D
 var remote_players: Dictionary = {}
 var touch_move := Vector2.ZERO
+var touch_directions: Dictionary = {}
 var look_dragging := false
 var look_yaw := 0.0
 var look_pitch := 0.0
@@ -301,10 +302,17 @@ func _touch_button(parent: GridContainer, caption: String, direction: Vector2) -
     parent.add_child(button)
 
 func _set_touch_direction(direction: Vector2, pressed: bool) -> void:
+    if direction == Vector2.ZERO:
+        return
     if pressed:
-        touch_move = direction
-    elif touch_move == direction:
-        touch_move = Vector2.ZERO
+        touch_directions[direction] = true
+    else:
+        touch_directions.erase(direction)
+    touch_move = Vector2.ZERO
+    for direction_variant in touch_directions.keys():
+        var pressed_direction: Vector2 = direction_variant
+        touch_move += pressed_direction
+    touch_move = touch_move.limit_length()
 
 func _start_level(index: int) -> void:
     level_index = clampi(index, 0, LEVELS.size() - 1)
@@ -325,6 +333,8 @@ func _start_level(index: int) -> void:
     stamina = 100.0
     battery = 100.0
     elapsed = 0.0
+    touch_directions.clear()
+    touch_move = Vector2.ZERO
     for child in viewport.get_children():
         child.queue_free()
     monsters.clear()
