@@ -398,7 +398,18 @@ func _add_box(parent: Node3D, at: Vector3, dimensions: Vector3, tint: Color, sol
         parent.add_child(mesh_instance)
 
 func _add_level_detail(at: Vector3, rng: RandomNumberGenerator) -> void:
-    if level_index == 1:
+    if level_index == 0:
+        var stain := MeshInstance3D.new()
+        var stain_mesh := BoxMesh.new()
+        stain_mesh.size = Vector3(1.8, 0.025, 1.1)
+        stain.mesh = stain_mesh
+        var stain_mat := StandardMaterial3D.new()
+        stain_mat.albedo_color = Color("#81794c")
+        stain_mat.roughness = 1.0
+        stain.material_override = stain_mat
+        stain.position = at + Vector3(0.15, 0.015, -0.2)
+        world.add_child(stain)
+    elif level_index == 1:
         var pipe_color := Color("#87969a")
         var along_x := rng.randf() > 0.5
         var pipe_size := Vector3(3.2, 0.16, 0.16) if along_x else Vector3(0.16, 0.16, 3.2)
@@ -616,6 +627,7 @@ func _spawn_monsters() -> void:
         eye_mat.emission = Color("#f2d9a0") * 0.4
         head.material_override = eye_mat
         monster.add_child(head)
+        _add_monster_details(monster)
         var collision := CollisionShape3D.new()
         var capsule := CapsuleShape3D.new()
         capsule.radius = 0.42
@@ -632,6 +644,86 @@ func _spawn_monsters() -> void:
             monster_health[i] = 8
         else:
             monster_health[i] = 2 if game_mode == "neon_breach" else 1
+
+func _add_monster_details(monster: CharacterBody3D) -> void:
+    var eye_material := StandardMaterial3D.new()
+    eye_material.albedo_color = Color("#e9e1c5")
+    eye_material.emission_enabled = true
+    eye_material.emission = Color("#e9d9a2") * 0.75
+    if monster.name == "CRAWLER":
+        for side in [-1.0, 1.0]:
+            for fore_aft in [-1.0, 1.0]:
+                var limb := MeshInstance3D.new()
+                var limb_mesh := CapsuleMesh.new()
+                limb_mesh.radius = 0.11
+                limb_mesh.height = 0.95
+                limb.mesh = limb_mesh
+                limb.position = Vector3(side * 0.48, 0.38, fore_aft * 0.42)
+                limb.rotation.z = side * -0.8
+                monster.add_child(limb)
+    elif monster.name == "STALKER":
+        var neck := MeshInstance3D.new()
+        var neck_mesh := CylinderMesh.new()
+        neck_mesh.top_radius = 0.12
+        neck_mesh.bottom_radius = 0.2
+        neck_mesh.height = 0.85
+        neck.mesh = neck_mesh
+        neck.position.y = 1.8
+        monster.add_child(neck)
+        for side in [-1.0, 1.0]:
+            var arm := MeshInstance3D.new()
+            var arm_mesh := CapsuleMesh.new()
+            arm_mesh.radius = 0.12
+            arm_mesh.height = 1.35
+            arm.mesh = arm_mesh
+            arm.position = Vector3(side * 0.48, 0.72, 0.0)
+            arm.rotation.z = side * -0.18
+            monster.add_child(arm)
+    elif monster.name == "WATCHER":
+        var eye := MeshInstance3D.new()
+        var eye_mesh := SphereMesh.new()
+        eye_mesh.radius = 0.34
+        eye_mesh.height = 0.55
+        eye.mesh = eye_mesh
+        eye.position = Vector3(0, 1.95, -0.32)
+        eye.material_override = eye_material
+        monster.add_child(eye)
+        var pupil := MeshInstance3D.new()
+        var pupil_mesh := SphereMesh.new()
+        pupil_mesh.radius = 0.12
+        pupil_mesh.height = 0.22
+        pupil.mesh = pupil_mesh
+        pupil.position = Vector3(0, 1.95, -0.58)
+        var pupil_material := StandardMaterial3D.new()
+        pupil_material.albedo_color = Color("#160f18")
+        pupil.material_override = pupil_material
+        monster.add_child(pupil)
+    elif monster.name == "HOLLOW":
+        for rib_index in range(3):
+            var rib := MeshInstance3D.new()
+            var rib_mesh := TorusMesh.new()
+            rib_mesh.inner_radius = 0.25
+            rib_mesh.outer_radius = 0.34
+            rib.mesh = rib_mesh
+            rib.position.y = 0.65 + float(rib_index) * 0.32
+            rib.scale = Vector3(1.0, 0.7, 0.65)
+            var rib_material := StandardMaterial3D.new()
+            rib_material.albedo_color = Color("#8d9a8c")
+            rib_material.roughness = 0.9
+            rib.material_override = rib_material
+            monster.add_child(rib)
+    elif monster.name == "WARDEN":
+        for side in [-1.0, 1.0]:
+            var horn := MeshInstance3D.new()
+            var horn_mesh := CylinderMesh.new()
+            horn_mesh.top_radius = 0.025
+            horn_mesh.bottom_radius = 0.19
+            horn_mesh.height = 0.8
+            horn.mesh = horn_mesh
+            horn.position = Vector3(side * 0.34, 2.0, 0.0)
+            horn.rotation.z = side * -0.45
+            horn.material_override = eye_material
+            monster.add_child(horn)
 
 func _build_exit() -> void:
     exit_node = Node3D.new()
