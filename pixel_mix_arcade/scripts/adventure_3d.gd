@@ -54,6 +54,8 @@ var radio_timer := 0.0
 var cutscene_busy := false
 var cutscene_skip_requested := false
 var cutscene_tween: Tween
+var cutscene_camera_tween: Tween
+var cutscene_camera_origin := Vector3.ZERO
 var cutscene_overlay: ColorRect
 var cutscene_heading: Label
 var cutscene_body: Label
@@ -134,7 +136,7 @@ func _build_shell() -> void:
 
 func _build_cinematic_overlay() -> void:
     cutscene_overlay = ColorRect.new()
-    cutscene_overlay.color = Color(0.015, 0.018, 0.025, 0.89)
+    cutscene_overlay.color = Color(0.015, 0.018, 0.025, 0.70)
     cutscene_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     cutscene_overlay.visible = false
     cutscene_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -183,6 +185,14 @@ func _play_cutscene(title: String, lines: Array[String], seconds_per_line: float
     cutscene_overlay.visible = true
     cutscene_skip.visible = true
     cutscene_body.modulate.a = 0.0
+    if camera:
+        cutscene_camera_origin = camera.rotation
+        if cutscene_camera_tween and cutscene_camera_tween.is_running():
+            cutscene_camera_tween.kill()
+        cutscene_camera_tween = create_tween()
+        cutscene_camera_tween.tween_property(camera, "rotation:y", cutscene_camera_origin.y + 0.14, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+        cutscene_camera_tween.tween_property(camera, "rotation:y", cutscene_camera_origin.y - 0.1, 1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+        cutscene_camera_tween.tween_property(camera, "rotation", cutscene_camera_origin, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
     cutscene_tween = create_tween()
     for line in lines:
         cutscene_tween.tween_callback(_set_cutscene_line.bind(line))
@@ -204,6 +214,11 @@ func _finish_cutscene() -> void:
     cutscene_overlay.visible = false
     cutscene_busy = false
     cutscene_tween = null
+    if cutscene_camera_tween and cutscene_camera_tween.is_running():
+        cutscene_camera_tween.kill()
+    if camera:
+        camera.rotation = cutscene_camera_origin
+    cutscene_camera_tween = null
     if extraction_active and extraction_warning:
         extraction_warning.visible = true
 
