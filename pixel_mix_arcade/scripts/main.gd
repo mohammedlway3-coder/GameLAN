@@ -4,7 +4,6 @@ const Catalog = preload("res://scripts/game_catalog.gd")
 const ArcadeGame = preload("res://scripts/arcade_game.gd")
 const TycoonGame = preload("res://scripts/tycoon_3d.gd")
 const AdventureGame = preload("res://scripts/adventure_3d.gd")
-const AdventureGame = preload("res://scripts/adventure_3d.gd")
 
 var menu_root: Control
 var game_root: Control
