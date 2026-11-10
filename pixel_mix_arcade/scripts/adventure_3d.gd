@@ -985,12 +985,18 @@ func _shoot() -> void:
     _refresh_hud()
 
 func _toggle_flashlight() -> void:
-    if camera == null or battery <= 0:
-        status_label.text = "Flashlight battery depleted."
+    if camera == null:
         return
     var light := camera.get_node_or_null("Flashlight") as SpotLight3D
-    if light:
-        light.visible = not light.visible
+    if light == null:
+        return
+    if light.visible:
+        light.visible = false
+        return
+    if battery <= 0:
+        status_label.text = "Flashlight battery depleted."
+        return
+    light.visible = true
 
 func _refresh_hud() -> void:
     var level: Dictionary = LEVELS[level_index]
@@ -1006,7 +1012,10 @@ func _refresh_hud() -> void:
             extraction_warning.text = "STRUCTURE COLLAPSING  •  %.1f SECONDS" % extraction_timer
     else:
         objective_label.text = "%s\n%s  %d / %d" % [level.subtitle, objective, collected, required]
-    health_label.text = "A.S.D. HAZMAT 07  •  Condition %d%%   Stamina %d%%   Battery %d%%" % [int(health), int(stamina), int(battery)]
+    if game_mode == "neon_breach":
+        health_label.text = "Condition %d%%   Stamina %d%%   Pulse Energy %d%%" % [int(health), int(stamina), int(energy)]
+    else:
+        health_label.text = "A.S.D. HAZMAT 07  •  Condition %d%%   Stamina %d%%   Battery %d%%" % [int(health), int(stamina), int(battery)]
     if status_label.text.is_empty():
         status_label.text = "Explore carefully. Listen for movement."
 
