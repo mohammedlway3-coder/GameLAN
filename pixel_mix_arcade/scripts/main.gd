@@ -4,6 +4,7 @@ const Catalog = preload("res://scripts/game_catalog.gd")
 const ArcadeGame = preload("res://scripts/arcade_game.gd")
 const TycoonGame = preload("res://scripts/tycoon_3d.gd")
 const AdventureGame = preload("res://scripts/adventure_3d.gd")
+const AdventureGame = preload("res://scripts/adventure_3d.gd")
 
 var menu_root: Control
 var game_root: Control
@@ -374,7 +375,10 @@ func _open_game(data: Dictionary, is_3d: bool) -> void:
     game_root.visible = true
     for child in game_root.get_children():
         child.queue_free()
-    if is_3d:
+    if str(data.get("engine", "")) == "adventure3d":
+        current_game = AdventureGame.new()
+        current_game.game_mode = str(data.get("mode", "backrooms"))
+    elif is_3d:
         current_game = TycoonGame.new()
         current_game.world_id = data.id
         if data.has("is_mod") and bool(data.is_mod):
