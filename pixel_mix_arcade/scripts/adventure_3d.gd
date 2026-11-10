@@ -134,7 +134,7 @@ func _build_shell() -> void:
 
 func _build_cinematic_overlay() -> void:
     cutscene_overlay = ColorRect.new()
-    cutscene_overlay.color = Color(0.015, 0.018, 0.025, 0.96)
+    cutscene_overlay.color = Color(0.015, 0.018, 0.025, 0.89)
     cutscene_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     cutscene_overlay.visible = false
     cutscene_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -389,7 +389,7 @@ func _build_maze() -> void:
                 if rng.randf() < 0.11 and cell != Vector2i(1,1):
                     _add_column(center + Vector3(0, 1.4, 0), Color(str(LEVELS[level_index].wall)).darkened(0.2))
                 if rng.randf() < 0.13:
-                    _add_ceiling_light(center + Vector3(0, 3.45, 0), Color(str(LEVELS[level_index].light)))
+                    _add_ceiling_light(center + Vector3(0, 3.1, 0), Color(str(LEVELS[level_index].light)))
                 var detail_chance := 0.08 if level_index == 4 else 0.18
                 if rng.randf() < detail_chance:
                     _add_level_detail(center, rng)
