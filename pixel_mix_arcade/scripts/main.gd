@@ -17,6 +17,7 @@ var home_tagline: Label
 var theme_selector: OptionButton
 var game_search_input: LineEdit
 var search_result_label: Label
+var no_results_label: Label
 var catalog_groups: Array[Dictionary] = []
 var mod_file_dialog: FileDialog
 var mods_dialog: AcceptDialog
@@ -153,6 +154,7 @@ func _build_interface() -> void:
 
 func _populate_catalog() -> void:
     catalog_groups.clear()
+    no_results_label = null
     for child in catalog_sections.get_children():
         child.queue_free()
 
@@ -192,6 +194,11 @@ func _populate_catalog() -> void:
     for world_data in ModLoader.get_tycoon_worlds():
         _add_game_card(world_grid, world_data, true)
     catalog_groups.append({"header": worlds_header, "grid": world_grid})
+    no_results_label = Label.new()
+    no_results_label.text = "No games or worlds match your search."
+    no_results_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    no_results_label.visible = false
+    catalog_sections.add_child(no_results_label)
     _apply_game_search(game_search_input.text if is_instance_valid(game_search_input) else "")
 
 func _populate_theme_selector() -> void:
@@ -317,6 +324,7 @@ func _on_game_search_changed(query: String) -> void:
 
 func _apply_game_search(query: String) -> void:
     var normalized_query := query.strip_edges().to_lower()
+    var search_terms := normalized_query.split(" ", false)
     var visible_count := 0
     var total_count := 0
     for group_variant in catalog_groups:
@@ -329,13 +337,20 @@ func _apply_game_search(query: String) -> void:
                 continue
             var card: Button = child
             total_count += 1
-            var matches := normalized_query.is_empty() or str(card.get_meta("search_text", "")).contains(normalized_query)
+            var card_search_text := str(card.get_meta("search_text", ""))
+            var matches := true
+            for term in search_terms:
+                if not card_search_text.contains(term):
+                    matches = false
+                    break
             card.visible = matches
             if matches:
                 visible_count += 1
                 group_has_results = true
         header.visible = group_has_results
         grid.visible = group_has_results
+    if is_instance_valid(no_results_label):
+        no_results_label.visible = not normalized_query.is_empty() and visible_count == 0
     if is_instance_valid(search_result_label):
         if normalized_query.is_empty():
             search_result_label.text = "%d games & worlds" % total_count
