@@ -58,6 +58,10 @@ const MINI_GAMES: Array[Dictionary] = [
     {"id":"quiz","icon":"🧠","name":"Quick Quiz","description":"Answer a short set of trivia questions.","kind":"quiz"}
 ]
 
+const ADVENTURE_3D: Array[Dictionary] = [
+    {"id":"backrooms_5","icon":"🟨","name":"The Backrooms: Five Floors Down","description":"A first-person 3D survival horror campaign across five maze-like levels, with monsters, objectives and optional LAN co-op.","kind":"horror","engine":"adventure3d","mode":"backrooms"},
+]
+
 const WORLDS_3D: Array[Dictionary] = [
     {"id":"pizza3d","icon":"🍕","name":"Pizza Empire 3D","description":"Build a pizza city and grow your restaurant empire.","currency":"$","tap":"BAKE","color":Color("#e0473a"),"buildings":["Pizza Oven","Pastry Shop","Delivery Bike","Pizzeria Chain","Pizza Factory","Pizza HQ Tower"]},
     {"id":"farm3d","icon":"🚜","name":"Farm Simulator 3D","description":"Grow crops, raise animals and expand your farm.","currency":"$","tap":"HARVEST","color":Color("#ffd65a"),"buildings":["Crop Patch","Chicken Coop","Red Barn","Grain Silo","Tractor","Mega Greenhouse"]},
