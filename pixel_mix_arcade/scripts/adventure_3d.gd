@@ -204,6 +204,8 @@ func _finish_cutscene() -> void:
     cutscene_overlay.visible = false
     cutscene_busy = false
     cutscene_tween = null
+    if extraction_active and extraction_warning:
+        extraction_warning.visible = true
 
 func _play_opening_briefing() -> void:
     var lines: Array[String] = [
@@ -864,7 +866,7 @@ func _begin_extraction() -> void:
     exit_unlocked = true
     extraction_timer = maxf(26.0, 48.0 - float(level_index) * 4.2) + float(stabilizer_charges) * 8.0
     stabilizer_charges = 0
-    extraction_warning.visible = true
+    extraction_warning.visible = false
     status_label.text = "HYDRITE QUOTA MET — STRUCTURAL FAILURE DETECTED"
     var lines: Array[String] = [
         "A.S.D. CONTROL: Hydrite quota confirmed. Structural integrity is dropping.",
