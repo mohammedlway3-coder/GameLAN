@@ -13,6 +13,20 @@ Last updated: 2026-11-10
 - [x] Port first playable versions of Dodge Rain, Fruit Catcher, Dino Runner and Whack-a-Mole
 - [ ] Run Godot parser/editor validation and test on the target Android tablet
 
+## Static QA pass — 2026-11-10
+
+- [x] Re-scan the seven core GDScript files: main, catalogue, adventure, arcade, tycoon, mod loader, and network manager.
+- [x] Check for duplicate function and constant declarations; none were found after the AdventureGame fix.
+- [x] Check balanced brackets/parentheses/braces and terminated quoted strings; no structural mismatches were found by the lightweight scanner.
+- [x] Check private helper calls against function declarations; no unresolved underscore-prefixed helper calls were found.
+- [x] Check all 51 arcade catalogue IDs against the arcade rules script; all 51 are present with no duplicate catalogue IDs.
+- [x] Confirm main.gd contains exactly one AdventureGame preload.
+- [x] Fix the adventure touch pad so multiple directions can be held together and released independently; reset held directions on level start.
+- [ ] Run the Godot 4 editor/parser, import the project, and play-test every mode.
+- [ ] Test touch movement, pinch/orbit, collision, extraction, saving, and LAN on physical Android devices.
+
+This pass is static source inspection only. The environment used for this review has no Godot executable or GDScript linter, and GitHub reports no CI statuses or workflow runs for the current fix commit. Therefore parser correctness, runtime behavior, rendering performance, and Android compatibility remain unverified. The LAN layer is still an event relay rather than an authoritative synchronized simulation. Do not treat this checklist as a completed runtime QA pass.
+
 ## 3D action and horror expansion — first playable pass
 
 - [x] Reframe The Backrooms as **A.S.D. — Anomalous Survey Division: Operation Hydrite**, a five-threshold extraction campaign.
