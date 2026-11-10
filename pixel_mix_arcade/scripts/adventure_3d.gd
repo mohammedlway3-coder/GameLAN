@@ -206,7 +206,8 @@ func _build_environment() -> void:
     var level: Dictionary = LEVELS[level_index]
     var environment := WorldEnvironment.new()
     var env := Environment.new()
-    env.background_mode = Environment.BG_SKY
+    env.background_mode = Environment.BG_COLOR
+    env.background_color = Color(str(level.fog)).darkened(0.25)
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     env.ambient_light_color = Color(str(level.light)) * 0.32
     env.ambient_light_energy = 0.65
@@ -245,8 +246,11 @@ func _build_maze() -> void:
             open_cells.append(current + (next_cell - current) / 2)
             stack.append(next_cell)
     walkable_cells.clear()
-    for cell_variant in visited.keys():
-        walkable_cells.append(cell_variant)
+    for walk_y in range(GRID_SIZE):
+        for walk_x in range(GRID_SIZE):
+            var walk_cell := Vector2i(walk_x, walk_y)
+            if visited.has(walk_cell):
+                walkable_cells.append(walk_cell)
     navigation_grid.region = Rect2i(0, 0, GRID_SIZE, GRID_SIZE)
     navigation_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
     navigation_grid.update()
@@ -264,7 +268,8 @@ func _build_maze() -> void:
                     _add_column(center + Vector3(0, 1.4, 0), Color(str(LEVELS[level_index].wall)).darkened(0.2))
                 if rng.randf() < 0.13:
                     _add_ceiling_light(center + Vector3(0, 3.45, 0), Color(str(LEVELS[level_index].light)))
-                if rng.randf() < 0.18:
+                var detail_chance := 0.08 if level_index == 4 else 0.18
+                if rng.randf() < detail_chance:
                     _add_level_detail(center, rng)
             else:
                 _add_box(world, center + Vector3(0, 1.55, 0), Vector3(TILE, 3.2, TILE), Color(str(LEVELS[level_index].wall)), true)
@@ -604,7 +609,9 @@ func _process(delta: float) -> void:
         _refresh_hud()
     _move_player(delta)
     _update_monsters(delta)
-    battery = maxf(0.0, battery - delta * 0.12)
+    var flashlight := camera.get_node_or_null("Flashlight") as SpotLight3D
+    if flashlight and flashlight.visible:
+        battery = maxf(0.0, battery - delta * 0.12)
     energy = minf(100.0, energy + delta * 5.0)
     shot_cooldown = maxf(0.0, shot_cooldown - delta)
     sync_timer += delta
