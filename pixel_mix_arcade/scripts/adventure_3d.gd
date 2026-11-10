@@ -647,6 +647,12 @@ func _build_exit() -> void:
     door.material_override = mat
     door.position.y = 1.35
     exit_node.add_child(door)
+    var beacon := OmniLight3D.new()
+    beacon.position = Vector3(0, 2.7, 0)
+    beacon.light_color = Color("#62dfff")
+    beacon.light_energy = 1.8
+    beacon.omni_range = 8.0
+    exit_node.add_child(beacon)
     world.add_child(exit_node)
 
 func _on_item_collected(body: Node3D, item_id: int) -> void:
@@ -658,6 +664,8 @@ func _on_item_collected(body: Node3D, item_id: int) -> void:
     _refresh_hud()
     if NetworkManager.is_in_room():
         NetworkManager.send_game_event("adv_pickup", {"item": item_id, "level": level_index})
+    if game_mode == "backrooms" and collected == 1 and required > 1:
+        status_label.text = "SUIT LOG: Hydrite secured. Structural resonance just changed."
     if game_mode == "backrooms" and collected >= required:
         _begin_extraction()
 
@@ -779,8 +787,14 @@ func _refresh_hud() -> void:
     var objective := str(level.objective)
     if game_mode == "night_shift": objective = "Restore 3 emergency breakers and reach the exit."
     if game_mode == "neon_breach": objective = "Collect 3 energy cores and clear the arena threats."
-    objective_label.text = "%s\n%s  %d / %d" % [level.subtitle, objective, collected, required]
-    health_label.text = "Condition %d%%   Stamina %d%%   Battery %d%%   Energy %d%%" % [int(health), int(stamina), int(battery), int(energy)]
+    if game_mode == "backrooms":
+        var phase_text := "EXTRACTION RUN" if extraction_active else "HYDRITE RECOVERY"
+        objective_label.text = "%s\nHYDRITE %d / %d  •  %s" % [level.subtitle, collected, required, phase_text]
+        if extraction_active and extraction_warning:
+            extraction_warning.text = "STRUCTURE COLLAPSING  •  %.1f SECONDS" % extraction_timer
+    else:
+        objective_label.text = "%s\n%s  %d / %d" % [level.subtitle, objective, collected, required]
+    health_label.text = "A.S.D. HAZMAT 07  •  Condition %d%%   Stamina %d%%   Battery %d%%" % [int(health), int(stamina), int(battery)]
     if status_label.text.is_empty():
         status_label.text = "Explore carefully. Listen for movement."
 
@@ -812,12 +826,18 @@ func _process(delta: float) -> void:
                 ceiling_lights[light_index].light_energy = 1.25 + sin(elapsed * 6.0 + float(light_index)) * 0.16
     elif camera:
         camera.fov = lerpf(camera.fov, 78.0, delta * 2.0)
+        camera.rotation.z = lerpf(camera.rotation.z, 0.0, delta * 3.0)
     hud_timer += delta
     if hud_timer >= 0.25:
         hud_timer = 0.0
         _refresh_hud()
     _move_player(delta)
     _update_monsters(delta)
+    for pickup_variant in pickups.values():
+        if is_instance_valid(pickup_variant):
+            var pickup := pickup_variant as Node3D
+            pickup.rotation.y += delta * 0.8
+            pickup.position.y = 0.75 + sin(elapsed * 2.1 + float(pickup.get_meta("item_id", 0))) * 0.12
     var flashlight := camera.get_node_or_null("Flashlight") as SpotLight3D
     if flashlight and flashlight.visible:
         battery = maxf(0.0, battery - delta * 0.12)
