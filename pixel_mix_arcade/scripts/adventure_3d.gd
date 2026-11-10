@@ -32,6 +32,7 @@ var monster_health: Dictionary = {}
 var monster_count := 2
 var energy := 100.0
 var shot_cooldown := 0.0
+var hud_timer := 0.0
 var pickups: Dictionary = {}
 var exit_node: Node3D
 var exit_area: Area3D
@@ -450,7 +451,11 @@ func _spawn_monsters() -> void:
     var spawn_cells := walkable_cells.duplicate()
     spawn_cells.erase(Vector2i(1, 1))
     spawn_cells.erase(Vector2i(GRID_SIZE - 2, GRID_SIZE - 2))
-    spawn_cells = spawn_cells.filter(func(cell): return abs(cell.x - 1) + abs(cell.y - 1) > 3)
+    var safe_spawn_cells: Array[Vector2i] = []
+    for spawn_cell in spawn_cells:
+        if abs(spawn_cell.x - 1) + abs(spawn_cell.y - 1) > 3:
+            safe_spawn_cells.append(spawn_cell)
+    spawn_cells = safe_spawn_cells
     for i in range(monster_count):
         var monster := CharacterBody3D.new()
         monster.name = types[(i + level_index) % types.size()]
@@ -593,13 +598,15 @@ func _process(delta: float) -> void:
     if player == null or game_over:
         return
     elapsed += delta
+    hud_timer += delta
+    if hud_timer >= 0.25:
+        hud_timer = 0.0
+        _refresh_hud()
     _move_player(delta)
     _update_monsters(delta)
     battery = maxf(0.0, battery - delta * 0.12)
     energy = minf(100.0, energy + delta * 5.0)
     shot_cooldown = maxf(0.0, shot_cooldown - delta)
-    if int(elapsed) % 12 == 0 and fmod(elapsed, 1.0) < delta:
-        _refresh_hud()
     sync_timer += delta
     if NetworkManager.is_in_room() and sync_timer >= 0.12:
         sync_timer = 0.0
@@ -642,6 +649,9 @@ func _update_monsters(delta: float) -> void:
             var direction := Vector3(waypoint.x - monster.global_position.x, 0, waypoint.z - monster.global_position.z).normalized()
             var monster_speed := float(LEVELS[level_index].speed)
             if monster.name == "CRAWLER": monster_speed *= 0.78
+            elif monster.name == "WATCHER" and distance > 10.0: monster_speed = 0.0
+            elif monster.name == "STALKER": monster_speed *= 1.12
+            elif monster.name == "WARDEN": monster_speed *= 1.18
             monster.velocity.x = direction.x * monster_speed
             monster.velocity.z = direction.z * monster_speed
             monster.velocity.y -= 18.0 * delta
