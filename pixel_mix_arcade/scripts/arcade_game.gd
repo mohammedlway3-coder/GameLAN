@@ -780,18 +780,27 @@ func _tap_extended(x: float, y: float) -> void:
             else:
                 _finish("Not quite! Final score: %d" % score)
         "stroop":
-            var option := clampi(int(x / (W / 4.0)), 0, 3)
-            var colors := [Color.RED, Color.BLUE, Color.GREEN, Color.YELLOW]
-            var word_color := ["RED", "BLUE", "GREEN", "YELLOW"].find(question_text)
-            if option == target_color and word_color != target_color:
-                score += 10
-            elif option == target_color and word_color == target_color:
+            var option := -1
+            for i in range(4):
+                var color_button := Rect2(float(i) * 225.0 + 12.0, 380.0, 205.0, 95.0)
+                if color_button.has_point(Vector2(x, y)):
+                    option = i
+                    break
+            if option < 0:
+                return
+            if option == target_color:
                 score += 10
             else:
                 _finish("Wrong colour! Score: %d" % score)
             _new_extended_prompt()
         "hilo":
-            var guess_high := x >= W / 2.0
+            var guess_high := false
+            if Rect2(500.0, 410.0, 280.0, 85.0).has_point(Vector2(x, y)):
+                guess_high = true
+            elif Rect2(120.0, 410.0, 280.0, 85.0).has_point(Vector2(x, y)):
+                guess_high = false
+            else:
+                return
             var next_card := rng.randi_range(2, 14)
             if (guess_high and next_card > card_value) or (not guess_high and next_card < card_value):
                 score += 10
@@ -811,7 +820,14 @@ func _tap_extended(x: float, y: float) -> void:
                 score = maxi(0, 1000 - reaction)
                 _finish("Reaction: %d ms" % reaction)
         "rps":
-            var player_choice := clampi(int(x / (W / 3.0)), 0, 2)
+            var player_choice := -1
+            for i in range(3):
+                var choice_rect := Rect2(25.0 + float(i) * 295.0, 230.0, 270.0, 145.0)
+                if choice_rect.has_point(Vector2(x, y)):
+                    player_choice = i
+                    break
+            if player_choice < 0:
+                return
             var cpu_choice := rng.randi_range(0, 2)
             question_round += 1
             if player_choice == cpu_choice:
@@ -823,6 +839,8 @@ func _tap_extended(x: float, y: float) -> void:
                 tap_count += 1
                 message = "CPU wins the round."
         "power", "darts":
+            if not Rect2(110.0, 245.0, 680.0, 48.0).has_point(Vector2(x, y)):
+                return
             var difference := absf(float(target_value) - 50.0)
             if difference <= 7.0:
                 score += int(100.0 - difference * 8.0)
@@ -867,14 +885,19 @@ func _tap_extended(x: float, y: float) -> void:
             lander_fuel = maxf(0.0, lander_fuel - 3.0)
             player_pos.y = maxf(100.0, player_pos.y - 10.0)
         "tycoon":
-            if y > 340.0:
-                var upgrade := clampi(int(x / 300.0), 0, 2)
+            var upgrade := -1
+            for i in range(3):
+                var upgrade_rect := Rect2(25.0 + float(i) * 295.0, 370.0, 270.0, 115.0)
+                if upgrade_rect.has_point(Vector2(x, y)):
+                    upgrade = i
+                    break
+            if upgrade >= 0:
                 var prices: Array[float] = [20.0, 120.0, 650.0]
                 var price: float = prices[upgrade] * pow(1.8, park_upgrades[upgrade])
                 if park_cash >= price:
                     park_cash -= price
                     park_upgrades[upgrade] += 1
-            else:
+            elif Rect2(250.0, 130.0, 400.0, 200.0).has_point(Vector2(x, y)):
                 park_cash += 1.0 + park_income * 0.5
         _:
             pass
