@@ -60,6 +60,8 @@ const MINI_GAMES: Array[Dictionary] = [
 
 const ADVENTURE_3D: Array[Dictionary] = [
     {"id":"backrooms_5","icon":"🟨","name":"The Backrooms: Five Floors Down","description":"A first-person 3D survival horror campaign across five maze-like levels, with monsters, objectives and optional LAN co-op.","kind":"horror","engine":"adventure3d","mode":"backrooms"},
+    {"id":"night_shift","icon":"🌘","name":"Night Shift: Blackout","description":"Restore emergency power in a dark facility while three roaming creatures search the halls. Optional LAN co-op.","kind":"horror","engine":"adventure3d","mode":"night_shift"},
+    {"id":"neon_breach","icon":"⚡","name":"Neon Breach","description":"First-person sci-fi action across five enemy-filled sectors. Use a pulse blaster, collect energy cores and escape. Optional LAN co-op.","kind":"action","engine":"adventure3d","mode":"neon_breach"},
 ]
 
 const WORLDS_3D: Array[Dictionary] = [
