@@ -49,6 +49,7 @@ var level_seed := 4200
 var exit_unlocked := false
 var extraction_active := false
 var extraction_timer := 0.0
+var stabilizer_charges := 0
 var radio_timer := 0.0
 var cutscene_busy := false
 var cutscene_skip_requested := false
@@ -289,6 +290,7 @@ func _start_level(index: int) -> void:
     exit_unlocked = false
     extraction_active = false
     extraction_timer = 0.0
+    stabilizer_charges = 0
     radio_timer = 0.0
     if extraction_warning:
         extraction_warning.visible = false
@@ -593,9 +595,59 @@ func _spawn_items() -> void:
         collision.shape = sphere
         item.add_child(collision)
         item.set_meta("item_id", i)
+        item.set_meta("kind", "hydrite")
         item.body_entered.connect(_on_item_collected.bind(i))
         world.add_child(item)
         pickups[i] = item
+    if game_mode == "backrooms":
+        var supply_types: Array[String] = ["battery", "medkit", "stabilizer"]
+        for supply_index in range(2):
+            var candidate_index := required + supply_index
+            if candidate_index < candidates.size():
+                var supply_kind: String = supply_types[(level_index + supply_index) % supply_types.size()]
+                _spawn_supply_item(candidates[candidate_index], 100 + supply_index, supply_kind)
+
+func _spawn_supply_item(cell: Vector2i, item_id: int, kind: String) -> void:
+    var item := Area3D.new()
+    item.name = "SUPPLY_" + kind.to_upper()
+    item.position = Vector3(float(cell.x) * TILE, 0.7, float(cell.y) * TILE)
+    item.set_meta("item_id", item_id)
+    item.set_meta("kind", kind)
+    var mesh_instance := MeshInstance3D.new()
+    var mesh: Mesh
+    var tint := Color("#74e6ff")
+    if kind == "battery":
+        var battery_mesh := CylinderMesh.new()
+        battery_mesh.top_radius = 0.24
+        battery_mesh.bottom_radius = 0.24
+        battery_mesh.height = 0.62
+        mesh = battery_mesh
+        tint = Color("#73dfff")
+    elif kind == "medkit":
+        var med_mesh := BoxMesh.new()
+        med_mesh.size = Vector3(0.55, 0.42, 0.55)
+        mesh = med_mesh
+        tint = Color("#8df0b0")
+    else:
+        var stabilizer_mesh := PrismMesh.new()
+        stabilizer_mesh.size = Vector3(0.5, 0.78, 0.5)
+        mesh = stabilizer_mesh
+        tint = Color("#e6b6ff")
+    mesh_instance.mesh = mesh
+    var material := StandardMaterial3D.new()
+    material.albedo_color = tint
+    material.emission_enabled = true
+    material.emission = tint * 0.75
+    mesh_instance.material_override = material
+    item.add_child(mesh_instance)
+    var collision := CollisionShape3D.new()
+    var sphere := SphereShape3D.new()
+    sphere.radius = 0.9
+    collision.shape = sphere
+    item.add_child(collision)
+    item.body_entered.connect(_on_item_collected.bind(item_id))
+    world.add_child(item)
+    pickups[item_id] = item
 
 func _spawn_monsters() -> void:
     var rng := RandomNumberGenerator.new()
@@ -768,12 +820,29 @@ func _build_exit() -> void:
 func _on_item_collected(body: Node3D, item_id: int) -> void:
     if body != player or not pickups.has(item_id):
         return
-    pickups[item_id].queue_free()
+    var picked_item: Node3D = pickups[item_id]
+    var item_kind := str(picked_item.get_meta("kind", "hydrite"))
+    picked_item.queue_free()
     pickups.erase(item_id)
+    if item_kind != "hydrite":
+        match item_kind:
+            "battery":
+                battery = minf(100.0, battery + 45.0)
+                status_label.text = "SUPPLY RECOVERED: FLASHLIGHT CELL +45%"
+            "medkit":
+                health = minf(100.0, health + 35.0)
+                status_label.text = "SUPPLY RECOVERED: SUIT PATCH APPLIED"
+            "stabilizer":
+                stabilizer_charges += 1
+                status_label.text = "SUPPLY RECOVERED: STABILIZER CHARGE +1"
+        _refresh_hud()
+        if NetworkManager.is_in_room():
+            NetworkManager.send_game_event("adv_pickup", {"item": item_id, "level": level_index, "kind": item_kind})
+        return
     collected += 1
     _refresh_hud()
     if NetworkManager.is_in_room():
-        NetworkManager.send_game_event("adv_pickup", {"item": item_id, "level": level_index})
+        NetworkManager.send_game_event("adv_pickup", {"item": item_id, "level": level_index, "kind": "hydrite"})
     if game_mode == "backrooms" and collected == 1 and required > 1:
         status_label.text = "SUIT LOG: Hydrite secured. Structural resonance just changed."
     if game_mode == "backrooms" and collected >= required:
@@ -784,7 +853,8 @@ func _begin_extraction() -> void:
         return
     extraction_active = true
     exit_unlocked = true
-    extraction_timer = maxf(26.0, 48.0 - float(level_index) * 4.2)
+    extraction_timer = maxf(26.0, 48.0 - float(level_index) * 4.2) + float(stabilizer_charges) * 8.0
+    stabilizer_charges = 0
     extraction_warning.visible = true
     status_label.text = "HYDRITE QUOTA MET — STRUCTURAL FAILURE DETECTED"
     var lines: Array[String] = [
@@ -1049,9 +1119,18 @@ func _on_network_event(peer_id: int, event_name: String, payload: Dictionary) ->
     elif event_name == "adv_pickup" and int(payload.get("level",-1)) == level_index:
         var item_id := int(payload.get("item",-1))
         if pickups.has(item_id):
-            pickups[item_id].queue_free()
+            var remote_pickup: Node3D = pickups[item_id]
+            var remote_kind := str(payload.get("kind", remote_pickup.get_meta("kind", "hydrite")))
+            remote_pickup.queue_free()
             pickups.erase(item_id)
-            collected += 1
+            if remote_kind == "battery":
+                battery = minf(100.0, battery + 45.0)
+            elif remote_kind == "medkit":
+                health = minf(100.0, health + 35.0)
+            elif remote_kind == "stabilizer":
+                stabilizer_charges += 1
+            else:
+                collected += 1
             _refresh_hud()
             if game_mode == "backrooms" and collected >= required:
                 _begin_extraction()
