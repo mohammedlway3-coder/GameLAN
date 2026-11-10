@@ -19,12 +19,12 @@ Last updated: 2026-11-10
 - [x] Add first-person 3D movement, touch controls, drag-look, sprint stamina, flashlight battery, pickups, exits and retry flow.
 - [x] Add five creature archetypes and grid pathfinding so monsters can navigate the generated maze.
 - [x] Add Night Shift: Blackout as a short horror mission using the survival framework.
-- [x] Add Neon Breach as a five-sector first-person action variant with pulse-blaster combat and enemy-clearing objectives.
+- [x] Add Neon Breach as a five-sector first-person action variant with pulse-blaster combat, enemy-clearing objectives and a final Warden boss.
 - [x] Add optional LAN player-presence, objective pickup, enemy defeat and level-transition events for these adventure modes.
 - [ ] Add authored environment art, unique monster models/animations, spatial audio, music, effects and level-specific set pieces.
 - [ ] Validate the generated mazes, AI, touch controls and co-op event flow in Godot and on two Android devices.
 
-These adventure scenes are procedural first-playable builds using primitive 3D geometry. The five Backrooms levels have distinct palettes and seeded maze layouts, but they are not yet at a finished high-art asset standard. Co-op currently synchronizes player presence and selected objective events; it is not yet a fully authoritative shared simulation or a complete lobby/ready flow. No Godot runtime or Android device test has been run in this environment.
+These adventure scenes are procedural first-playable builds using primitive 3D geometry. The five Backrooms levels have distinct palettes, seeded maze layouts, level-specific environmental props and different objective item shapes, but they are not yet at a finished high-art asset standard. Co-op currently synchronizes player presence and selected objective events; it is not yet a fully authoritative shared simulation or a complete lobby/ready flow. No Godot runtime or Android device test has been run in this environment.
 
 ## Latest batch
 
