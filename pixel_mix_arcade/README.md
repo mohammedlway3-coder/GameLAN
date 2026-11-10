@@ -41,9 +41,9 @@ The original adults-only card pack is intentionally omitted. It is not included 
 - ENet uses UDP port 7777.
 - This milestone provides the session manager and reliable event relay. Each individual minigame still needs its own authoritative multiplayer rules and state synchronization before it can be called fully multiplayer.
 
-## Android APK
+## Android APK preparation
 
-The project uses Godot's Compatibility renderer, but an Android export preset, package ID, app icon, signing configuration, and export-template/SDK setup have not yet been added. Those are a later packaging step.
+The project now includes `ANDROID_EXPORT_CHECKLIST.md` with the recommended Android package ID, Godot export-preset steps, SDK/template setup, safe signing guidance, and a device-testing checklist. The Android export preset must be generated and validated in the Godot editor; no APK has been built yet. Do not commit release keystores or signing passwords.
 
 ## Remaining development work
 
