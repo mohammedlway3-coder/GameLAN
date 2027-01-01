@@ -27,7 +27,7 @@ class MainActivity : Activity() {
     private var joystick: VirtualJoystick? = null
     private var inGame = false
     private var firstPerson = false
-    private var statusMessage = "You're all caught up."
+    private var statusMessage = "Ready to build."
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,6 +35,7 @@ class MainActivity : Activity() {
         window.navigationBarColor = Color.rgb(8, 13, 24)
         root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(8, 13, 24)) }
         setContentView(root)
+        updateLabel = label(statusMessage, 11, Color.rgb(190, 207, 229))
         updater = GameLanUpdater(this) { message -> runOnUiThread { statusMessage = message; updateLabel.text = message } }
         showHome()
     }
@@ -84,6 +85,7 @@ class MainActivity : Activity() {
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
         }
         surface = view
+        renderer.setCameraMode(firstPerson)
         root.addView(view, FrameLayout.LayoutParams(-1, -1))
         val stick = VirtualJoystick(this) { x, y -> renderer.setMovement(x, y) }
         joystick = stick
@@ -117,7 +119,7 @@ class MainActivity : Activity() {
         content.addView(button("Check for updates").apply { setOnClickListener { updater.check(); updateLabel.text = "Checking for updates…"; } })
         content.addView(updateLabel.also { it.text = statusMessage; it.textSize = 11f; it.setPadding(8, 8, 8, 8) })
         content.addView(button(if (firstPerson) "Switch to third person" else "Switch to first person").apply {
-            setOnClickListener { firstPerson = !firstPerson; surface?.rendererBridge?.setCameraMode(firstPerson); dismissPopup(); if (inGame) startWorld() }
+            setOnClickListener { firstPerson = !firstPerson; surface?.rendererBridge?.setCameraMode(firstPerson); text = "Camera mode changed"; dismissPopup() }
         })
         content.addView(button("Back to home").apply { setOnClickListener { dismissPopup(); surface?.onPause(); surface = null; showHome() } })
         val popup = PopupWindow(content, dp(250), -2, true).apply { isOutsideTouchable = true; elevation = dp(14).toFloat() }
