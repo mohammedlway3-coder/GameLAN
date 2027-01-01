@@ -65,8 +65,19 @@ jobs:
       - name: Build debug APK
         working-directory: native_engine/android
         run: gradle assembleDebug --no-daemon
-      - name: Verify APK
-        run: test -s native_engine/android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Verify compiled launcher and native library
+        env:
+          APK: native_engine/android/app/build/outputs/apk/debug/app-debug.apk
+          ANDROID_HOME: /usr/local/lib/android/sdk
+        run: |
+          test -s "$APK"
+          unzip -Z1 "$APK" | grep -Fx "classes.dex"
+          unzip -Z1 "$APK" | grep -Fx "lib/arm64-v8a/libgamelan_android_jni.so"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" dex code --class com.gamelan.app.MainActivity "$APK" > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" dex code --class com.gamelan.app.GameRenderer "$APK" > /dev/null
+          mkdir -p build/apk-check
+          unzip -p "$APK" lib/arm64-v8a/libgamelan_android_jni.so > build/apk-check/libgamelan_android_jni.so
+          test -s build/apk-check/libgamelan_android_jni.so
       - uses: actions/upload-artifact@v4
         with:
           name: gamelan-native-preview-arm64-debug
