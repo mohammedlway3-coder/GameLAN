@@ -47,7 +47,7 @@ std::array<float,16> mul(const std::array<float,16>&a,const std::array<float,16>
  std::array<float,16>o{};for(int c=0;c<4;c++)for(int r=0;r<4;r++)for(int k=0;k<4;k++)o[c*4+r]+=a[k*4+r]*b[c*4+k];return o;
 }
 std::array<float,16> perspective(float aspect){
- float f=1.0F/std::tan(60.0F*pi/360.0F),n=.1F,z=180.0F;std::array<float,16>m{};
+ float f=1.0F/std::tan(70.0F*pi/360.0F),n=.1F,z=180.0F;std::array<float,16>m{};
  m[0]=f/aspect;m[5]=f;m[10]=(z+n)/(n-z);m[11]=-1;m[14]=(2*z*n)/(n-z);return m;
 }
 std::array<float,16> lookAt(V3 eye,V3 center,V3 up){
@@ -205,23 +205,24 @@ void render_android_frame() noexcept {
  smoothedCameraDistance += (cameraDistance-smoothedCameraDistance)*.16F;
  V3 target=add(player,{0,1.18F,0});
  V3 desiredEye=firstPerson?add(player,{0,1.62F,0}):add(target,{-forward.x*smoothedCameraDistance,1.05F+smoothedCameraDistance*.10F,-forward.z*smoothedCameraDistance});
+ bool cameraBlocked=false;
  if(!firstPerson){
   V3 boom=sub(desiredEye,target);
   for(int sample=1;sample<=28;++sample){
    const float t=float(sample)/28.0F;const V3 point=add(target,scale(boom,t));
-   if(point.y<terrain(point.x,point.z)+.38F){desiredEye=add(target,scale(boom,std::max(.08F,t-.055F)));break;}
-   bool blocked=false;
+   if(point.y<terrain(point.x,point.z)+.38F){desiredEye=add(target,scale(boom,std::max(.08F,t-.055F)));cameraBlocked=true;break;}
    for(const auto&block:blocks){
     if(std::abs(point.x-float(block.x))<.53F&&std::abs(point.z-float(block.z))<.53F){
      const float bottom=terrain(float(block.x),float(block.z))+float(block.y-1)*.92F;
-     if(point.y>bottom-.02F&&point.y<bottom+.94F){blocked=true;break;}
+     if(point.y>bottom-.02F&&point.y<bottom+.94F){cameraBlocked=true;break;}
     }
    }
-   if(blocked){desiredEye=add(target,scale(boom,std::max(.08F,t-.055F)));break;}
+   if(cameraBlocked){desiredEye=add(target,scale(boom,std::max(.08F,t-.055F)));break;}
   }
  }
  const float cameraBlend=1.0F-std::exp(-12.0F/60.0F);
- cameraPosition=add(cameraPosition,scale(sub(desiredEye,cameraPosition),cameraBlend));
+ if(cameraBlocked)cameraPosition=desiredEye;
+ else cameraPosition=add(cameraPosition,scale(sub(desiredEye,cameraPosition),cameraBlend));
  V3 eye=firstPerson?desiredEye:cameraPosition;
  if(firstPerson)target=add(eye,scale(forward,10.0F));
  renderEye=eye;auto m=mul(perspective(float(width)/float(height)),lookAt(eye,target,{0,1,0}));
