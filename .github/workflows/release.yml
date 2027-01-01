@@ -38,8 +38,10 @@ jobs:
           os.makedirs(os.path.dirname(path), exist_ok=True)
           with open(path, "wb") as f:
               f.write(base64.b64decode(data["keystoreBase64"], validate=True))
+          for name in ("storePassword", "keyPassword", "keyAlias"):
+              print("::add-mask::" + data[name])
           with open(os.environ["GITHUB_ENV"], "a") as env:
-              env.write("GAMELAN_KEYSTORE_PATH=app/gamelan-release.jks\n")
+              env.write("GAMELAN_KEYSTORE_PATH=gamelan-release.jks\n")
               env.write("GAMELAN_KEYSTORE_PASSWORD=" + data["storePassword"] + "\n")
               env.write("GAMELAN_KEY_ALIAS=" + data["keyAlias"] + "\n")
               env.write("GAMELAN_KEY_PASSWORD=" + data["keyPassword"] + "\n")
