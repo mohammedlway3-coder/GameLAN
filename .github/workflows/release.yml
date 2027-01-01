@@ -22,18 +22,31 @@ jobs:
         with: { gradle-version: "8.9" }
       - name: Restore permanent GameLAN release key
         env:
-          KEYSTORE_BASE64: ${{ secrets.GAMELAN_KEYSTORE_BASE64 }}
+          SIGNING_JSON: ${{ secrets.GAMELAN_ANDROID_SIGNING_JSON }}
         run: |
-          test -n "$KEYSTORE_BASE64" || { echo "Add GAMELAN_KEYSTORE_BASE64 and the three signing password/alias secrets."; exit 1; }
-          mkdir -p native_engine/android/app
-          echo "$KEYSTORE_BASE64" | base64 --decode > native_engine/android/app/gamelan-release.jks
+          python3 - <<'PY'
+          import base64, json, os
+          raw = os.environ.get("SIGNING_JSON", "")
+          if not raw:
+              raise SystemExit("Add the GAMELAN_ANDROID_SIGNING_JSON repository secret.")
+          data = json.loads(raw)
+          required = ("keystoreBase64", "storePassword", "keyAlias", "keyPassword")
+          missing = [key for key in required if not data.get(key)]
+          if missing:
+              raise SystemExit("Signing JSON is missing: " + ", ".join(missing))
+          path = "native_engine/android/app/gamelan-release.jks"
+          os.makedirs(os.path.dirname(path), exist_ok=True)
+          with open(path, "wb") as f:
+              f.write(base64.b64decode(data["keystoreBase64"], validate=True))
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              env.write("GAMELAN_KEYSTORE_PATH=app/gamelan-release.jks\\n")
+              env.write("GAMELAN_KEYSTORE_PASSWORD=" + data["storePassword"] + "\\n")
+              env.write("GAMELAN_KEY_ALIAS=" + data["keyAlias"] + "\\n")
+              env.write("GAMELAN_KEY_PASSWORD=" + data["keyPassword"] + "\\n")
+          PY
       - name: Build signed ARM64 APK
         working-directory: native_engine/android
         env:
-          GAMELAN_KEYSTORE_PATH: app/gamelan-release.jks
-          GAMELAN_KEYSTORE_PASSWORD: ${{ secrets.GAMELAN_KEYSTORE_PASSWORD }}
-          GAMELAN_KEY_ALIAS: ${{ secrets.GAMELAN_KEY_ALIAS }}
-          GAMELAN_KEY_PASSWORD: ${{ secrets.GAMELAN_KEY_PASSWORD }}
           GAMELAN_VERSION_CODE: ${{ github.run_number }}
           GAMELAN_VERSION_NAME: ${{ github.ref_name }}
         run: gradle assembleRelease --no-daemon
@@ -57,7 +70,7 @@ jobs:
               DSIZE="$(stat -c%s release-assets/gamelan-update.gdlt)"
               if [ "$DSIZE" -lt "$SIZE" ]; then
                 BASE_SHA="$(sha256sum previous/gamelan-arm64-v8a.apk | cut -d' ' -f1)"
-                BASE_CODE="$(gh release view "$PREVIOUS" --json body --jq '.body' | sed -n 's/.*GameLAN-Version-Code: \([0-9]*\).*/\1/p' | head -n1)"
+                BASE_CODE="$(gh release view "$PREVIOUS" --json body --jq '.body' | sed -n 's/.*GameLAN-Version-Code: \\([0-9]*\\).*/\\1/p' | head -n1)"
                 if [ -n "$BASE_CODE" ]; then
                   DSHA="$(sha256sum release-assets/gamelan-update.gdlt | cut -d' ' -f1)"
                   DELTA_JSON="$(jq -n --argjson fromVersionCode "$BASE_CODE" --arg fromSha256 "$BASE_SHA" --argjson toVersionCode "${{ github.run_number }}" --arg abi "arm64-v8a" --arg deltaUrl "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/gamelan-update.gdlt" --arg deltaSha256 "$DSHA" --argjson sizeBytes "$DSIZE" '{fromVersionCode:$fromVersionCode,fromSha256:$fromSha256,toVersionCode:$toVersionCode,abi:$abi,deltaUrl:$deltaUrl,deltaSha256:$deltaSha256,sizeBytes:$sizeBytes}')"
@@ -66,7 +79,7 @@ jobs:
             fi
           fi
           jq -n --arg versionName "$GITHUB_REF_NAME" --argjson versionCode "${{ github.run_number }}" --arg apkUrl "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/gamelan-arm64-v8a.apk" --arg sha256 "$SHA" --argjson sizeBytes "$SIZE" --argjson delta "$DELTA_JSON" '{versionName:$versionName,versionCode:$versionCode,apkUrl:$apkUrl,sha256:$sha256,sizeBytes:$sizeBytes,delta:$delta}' > release-assets/latest.json
-          gh release create "$GITHUB_REF_NAME" release-assets/gamelan-arm64-v8a.apk $(if [ "$DELTA_JSON" != "null" ]; then echo release-assets/gamelan-update.gdlt; fi) --title "GameLAN $GITHUB_REF_NAME" --notes "Signed GameLAN Android release.\n\nGameLAN-Version-Code: ${{ github.run_number }}"
+          gh release create "$GITHUB_REF_NAME" release-assets/gamelan-arm64-v8a.apk $(if [ "$DELTA_JSON" != "null" ]; then echo release-assets/gamelan-update.gdlt; fi) --title "GameLAN $GITHUB_REF_NAME" --notes "Signed GameLAN Android release.\\n\\nGameLAN-Version-Code: ${{ github.run_number }}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch --orphan updater-manifest

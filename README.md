@@ -13,11 +13,10 @@ See [native_engine/README.md](native_engine/README.md) for architecture and buil
 
 The Android app includes a delta-first updater. Tap the Blockworks banner to check for an update. When a matching base build is available, GameLAN downloads a binary patch, verifies the installed APK hash, reconstructs the new APK, checks its SHA-256 and signing identity, and hands it to Android's package installer. If any delta check fails, it downloads the complete APK instead.
 
-Tagged releases are built with one permanent signing key. Before the first signed release, configure these GitHub Actions repository secrets:
+Tagged releases use one permanent signing key. Configure this single GitHub Actions repository secret:
 
-- `GAMELAN_KEYSTORE_BASE64`: Base64-encoded release keystore.
-- `GAMELAN_KEYSTORE_PASSWORD`: Keystore password.
-- `GAMELAN_KEY_ALIAS`: Key alias.
-- `GAMELAN_KEY_PASSWORD`: Key password.
+- `GAMELAN_ANDROID_SIGNING_JSON`: paste the complete contents of the private signing JSON file generated for this repository.
 
-The first signed release requires a one-time uninstall/reinstall if you installed an earlier CI debug build. Later releases keep the same signing identity and update in place. Never publish the keystore or its passwords.
+The JSON contains the Base64 keystore and its signing credentials. Keep both the JSON file and the original keystore backup private and safe. Never commit either file to GitHub or share them publicly.
+
+The first signed release requires a one-time uninstall/reinstall if you installed an earlier CI debug build. Later releases keep the same signing identity and update in place.
