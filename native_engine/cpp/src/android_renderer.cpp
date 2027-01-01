@@ -109,22 +109,7 @@ void render_android_frame() noexcept {
  V3 target=firstPerson?add(eye,scale(forward,8.0F)):add(player,{0,1.0F,0});
  auto m=mul(perspective(float(width)/float(height)),lookAt(eye,target,{0,1,0}));
  std::vector<Vertex>world;world.reserve(90000);
- // A broad, gently rolling world floor with per-vertex height and natural colour variation.
- constexpr int extent=48;
- for(int z=-extent;z<extent;z++)for(int x=-extent;x<extent;x++){
-  float x0=float(x),x1=x0+1,z0=float(z),z1=z0+1;
-  float h00=terrain(x0,z0),h10=terrain(x1,z0),h11=terrain(x1,z1),h01=terrain(x0,z1);
-  float shade=.78F+.08F*std::sin(x0*.31F+z0*.17F);
-  V3 a{x0,h00,z0},b{x1,h10,z0},c{x1,h11,z1},d{x0,h01,z1};
-  quad(world,a,b,c,d,.20F*shade,.48F*shade,.24F*shade);
- }
- // Scattered low-poly trees provide scale and landmarks across the explorable area.
- for(int z=-44;z<=44;z+=8)for(int x=-44;x<=44;x+=8){
-  if((x*x+z*z)<100||((x*13+z*7)%5)==0)continue;
-  float h=terrain(float(x),float(z));
-  cube(world,float(x),h+.65F,float(z),.16F,.34F,.22F,.12F);
-  cube(world,float(x),h+1.55F,float(z),.78F,.12F,.39F,.22F);
- }
+ // Static terrain and landmark meshes are generated once at renderer startup.
  // Player body is visible in third person; first person places the camera at eye height.
  if(!firstPerson){
   cube(world,player.x,player.y+1.05F,player.z,.34F,.92F,.55F,.22F);
