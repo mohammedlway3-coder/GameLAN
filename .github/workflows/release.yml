@@ -66,7 +66,7 @@ jobs:
           cp "$APK" release-assets/gamelan-arm64-v8a.apk
           SHA="$(sha256sum "$APK" | cut -d' ' -f1)"
           SIZE="$(stat -c%s "$APK")"
-          PREVIOUS="$(gh release list --limit 20 --json tagName --jq --arg current "$GITHUB_REF_NAME" '[.[] | select(.tagName != $current)][0].tagName // ""')"
+          PREVIOUS="$(gh release list --limit 20 --json tagName | jq -r --arg current "$GITHUB_REF_NAME" '[.[] | select(.tagName != $current)][0].tagName // ""')"
           DELTA_JSON='null'
           if [ -n "$PREVIOUS" ]; then
             mkdir -p previous
