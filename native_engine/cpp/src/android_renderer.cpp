@@ -103,6 +103,23 @@ void buildStaticWorld(){
   cube(landmarkMesh,float(x),h+.65F,float(z),.16F,.34F,.22F,.12F);
   cube(landmarkMesh,float(x),h+1.55F,float(z),.78F,.12F,.39F,.22F);
  }
+ // Central workshop tower and colorful roof.
+ for(int level=0;level<4;++level)cube(landmarkMesh,0,terrain(0,0)+.55F+float(level)*.72F,0,.52F,.28F,.42F,.62F);
+ cube(landmarkMesh,0,terrain(0,0)+3.65F,0,.68F,.92F,.62F,.22F);
+ // Two market stalls beside the spawn plaza.
+ for(int side=-1;side<=1;side+=2){
+  const float x=float(side)*7.0F,z=4.0F,h=terrain(x,z);
+  cube(landmarkMesh,x,h+.72F,z,.62F,.72F,.36F,.18F);
+  cube(landmarkMesh,x,h+1.48F,z,.70F,.92F,.76F,.28F);
+  cube(landmarkMesh,x,h+2.08F,z,.76F,.30F,.16F,.12F);
+ }
+ // Garden walls and lantern posts frame the central square.
+ for(int i=-8;i<=8;i+=2)for(int side=-1;side<=1;side+=2){
+  float x=float(i),z=float(side*10);
+  cube(landmarkMesh,x,terrain(x,z)+.28F,z,.22F,.24F,.34F,.43F);
+  float sx=float(side*10),sz=float(i);
+  cube(landmarkMesh,sx,terrain(sx,sz)+.28F,sz,.22F,.24F,.34F,.43F);
+ }
  uploadStatic(terrainBuffer,terrainMesh,terrainVertexCount);
  uploadStatic(landmarkBuffer,landmarkMesh,landmarkVertexCount);
 }
