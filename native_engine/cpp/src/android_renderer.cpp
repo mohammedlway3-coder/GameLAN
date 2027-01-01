@@ -97,9 +97,9 @@ void buildStaticWorld(){
   cube(landmarkMesh,float(x),h+.65F,float(z),.16F,.34F,.22F,.12F);
   cube(landmarkMesh,float(x),h+1.55F,float(z),.78F,.12F,.39F,.22F);
  }
-}
  uploadStatic(terrainBuffer,terrainMesh,terrainVertexCount);
  uploadStatic(landmarkBuffer,landmarkMesh,landmarkVertexCount);
+}
 }
 bool initialize_android_renderer() noexcept {blocks.clear();player={0,terrain(0,0),0};yaw=0;pitch=-.10F;firstPerson=false;if(!init())return false;buildStaticWorld();return true;}
 void resize_android_renderer(int w,int h) noexcept {width=std::max(1,w);height=std::max(1,h);glViewport(0,0,width,height);}
