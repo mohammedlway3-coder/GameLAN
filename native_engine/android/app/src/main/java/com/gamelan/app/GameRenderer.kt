@@ -4,7 +4,7 @@ import android.opengl.GLSurfaceView
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
-class GameRenderer(private val onFailure: (String) -> Unit) : GLSurfaceView.Renderer {
+class GameRenderer(private val onFailure: (String) -> Unit, private val onSave: (String) -> Unit, private val savedWorld: String) : GLSurfaceView.Renderer {
     @Volatile private var failed = false
     @Volatile private var moveX = 0f
     @Volatile private var moveY = 0f
@@ -19,6 +19,7 @@ class GameRenderer(private val onFailure: (String) -> Unit) : GLSurfaceView.Rend
     private var appliedZoom = cameraDistance
     private var appliedMaterial = selectedMaterial
     private var lastFrameNanos = 0L
+    private var lastSaveNanos = 0L
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         lastFrameNanos = 0L
@@ -26,6 +27,8 @@ class GameRenderer(private val onFailure: (String) -> Unit) : GLSurfaceView.Rend
             if (!nativeOnSurfaceCreated()) {
                 failed = true
                 onFailure("The world renderer could not initialize its OpenGL pipeline.")
+            } else if (savedWorld.isNotBlank()) {
+                nativeLoadWorld(savedWorld)
             }
         } catch (e: Throwable) { report("Native renderer initialization failed", e) }
     }
@@ -65,6 +68,10 @@ class GameRenderer(private val onFailure: (String) -> Unit) : GLSurfaceView.Rend
                 pendingJump = false
             }
             nativeOnDrawFrame()
+            if (now - lastSaveNanos >= 5_000_000_000L) {
+                lastSaveNanos = now
+                onSave(nativeSaveWorld())
+            }
         }
     }
 
@@ -97,4 +104,6 @@ class GameRenderer(private val onFailure: (String) -> Unit) : GLSurfaceView.Rend
     private external fun nativeJump()
     private external fun nativeOnTap(remove: Boolean)
     private external fun nativeOnDrawFrame()
+    private external fun nativeSaveWorld(): String
+    private external fun nativeLoadWorld(snapshot: String): Boolean
 }
