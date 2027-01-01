@@ -75,10 +75,10 @@ void cube(std::vector<Vertex>&o,float x,float y,float z,float h,float r,float g,
  quad(o,a,bb,d,c,r*.72F,g*.72F,b*.72F);quad(o,f,e,gg,hh,r*.62F,g*.62F,b*.62F);
  quad(o,c,d,hh,gg,r,g,b);quad(o,a,e,f,bb,r*.42F,g*.42F,b*.42F);
 }
-void orientedCube(std::vector<Vertex>&out,float x,float y,float z,float h,float r,float g,float b,float angle){
+void orientedCube(std::vector<Vertex>&out,float x,float y,float z,float h,float r,float g,float b,float angle,float rootX,float rootZ){
  std::vector<Vertex>part;part.reserve(36);cube(part,x,y,z,h,r,g,b);
  const float c=std::cos(angle),sn=std::sin(angle);
- for(auto&v:part){const float dx=v.x-x,dz=v.z-z;v.x=x+dx*c+dz*sn;v.z=z-dx*sn+dz*c;}
+ for(auto&v:part){const float dx=v.x-rootX,dz=v.z-rootZ;v.x=rootX+dx*c+dz*sn;v.z=rootZ-dx*sn+dz*c;}
  out.insert(out.end(),part.begin(),part.end());
 }
 void bindAndDraw(GLuint handle,GLsizei count,const std::array<float,16>&m){
@@ -233,14 +233,14 @@ void render_android_frame() noexcept {
   const float bob=std::abs(std::sin(characterWalkPhase))*.035F;
   const float bodyY=player.y+bob;
   // A readable humanoid silhouette: legs, torso, arms, neck and head.
-  orientedCube(world,player.x-.16F,bodyY+.34F+stride,player.z,.16F,.16F,.22F,.34F,playerFacing);
-  orientedCube(world,player.x+.16F,bodyY+.34F-stride,player.z,.16F,.16F,.22F,.34F,playerFacing);
-  orientedCube(world,player.x,bodyY+.94F,player.z,.30F,.18F,.43F,.78F,playerFacing);
-  orientedCube(world,player.x-.39F,bodyY+.91F-stride*.35F,player.z,.12F,.88F,.62F,.42F,playerFacing);
-  orientedCube(world,player.x+.39F,bodyY+.91F+stride*.35F,player.z,.12F,.88F,.62F,.42F,playerFacing);
-  orientedCube(world,player.x,bodyY+1.30F,player.z,.10F,.78F,.48F,.31F,playerFacing);
-  orientedCube(world,player.x,bodyY+1.62F,player.z,.23F,.91F,.72F,.55F,playerFacing);
-  orientedCube(world,player.x,bodyY+1.82F,player.z-.035F,.12F,.20F,.13F,.10F,playerFacing);
+  orientedCube(world,player.x-.16F,bodyY+.34F+stride,player.z,.16F,.16F,.22F,.34F,playerFacing,player.x,player.z);
+  orientedCube(world,player.x+.16F,bodyY+.34F-stride,player.z,.16F,.16F,.22F,.34F,playerFacing,player.x,player.z);
+  orientedCube(world,player.x,bodyY+.94F,player.z,.30F,.18F,.43F,.78F,playerFacing,player.x,player.z);
+  orientedCube(world,player.x-.39F,bodyY+.91F-stride*.35F,player.z,.12F,.88F,.62F,.42F,playerFacing,player.x,player.z);
+  orientedCube(world,player.x+.39F,bodyY+.91F+stride*.35F,player.z,.12F,.88F,.62F,.42F,playerFacing,player.x,player.z);
+  orientedCube(world,player.x,bodyY+1.30F,player.z,.10F,.78F,.48F,.31F,playerFacing,player.x,player.z);
+  orientedCube(world,player.x,bodyY+1.62F,player.z,.23F,.91F,.72F,.55F,playerFacing,player.x,player.z);
+  orientedCube(world,player.x,bodyY+1.82F,player.z-.035F,.12F,.20F,.13F,.10F,playerFacing,player.x,player.z);
  }
  bindAndDraw(terrainBuffer,terrainVertexCount,m);
  bindAndDraw(landmarkBuffer,landmarkVertexCount,m);
