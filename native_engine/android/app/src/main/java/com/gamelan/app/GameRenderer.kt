@@ -83,7 +83,7 @@ class GameRenderer(private val onFailure: (String) -> Unit, private val onSave: 
         lookY = (lookY + dy * 5f).coerceIn(-.8f, .8f)
     }
     fun setCameraMode(first: Boolean) { cameraFirst = first }
-    fun setCameraZoom(distance: Float) { cameraDistance = distance.coerceIn(2.2f, 16f) }
+    fun setCameraZoom(distance: Float) { cameraDistance = distance.coerceIn(1.25f, 18f) }
     fun currentCameraZoom(): Float = cameraDistance
     fun setMaterial(material: Int) { selectedMaterial = material.coerceIn(0, 4) }
     fun placeBlock() { pendingTap = 1 }
