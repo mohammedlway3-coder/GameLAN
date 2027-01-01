@@ -1,18 +1,23 @@
 # GameLAN Native Engine
-GameLAN now starts with one native-first game: **Blockworks**, a compact 3D building sandbox used to exercise the engine.
-## Prototype controls
-- Tap a grid tile to place a block.
-- Tap the same tile again to stack another block.
-- Press and hold a tile to remove its top block.
-- Fixed perspective camera and an 8×8 build area for the first slice.
-## Architecture
-- Kotlin: Android lifecycle and touch input.
-- C++20 / OpenGL ES 3: rendering and initial world state.
-- Rust: portable deterministic simulation primitives, to be integrated into gameplay systems in a later milestone.
-## Roadmap
-1. Stable native startup and rendering.
-2. Block placement/removal and world interaction.
-3. Camera controls, block palette, and save/load.
-4. Reusable engine systems and richer building mechanics.
-5. Multiplayer after local building and persistence are reliable.
-The former Pixel Mix Arcade Godot collection has been removed from the active tree. Its historical commits remain in Git history.
+
+GameLAN currently starts with **Blockworks**, a native 3D open-world building sandbox.
+
+## First playable slice
+- Meme-style home screen with Play and a three-dot quick-settings menu.
+- Update check remains available from quick settings.
+- Broad procedural rolling terrain and scattered low-poly trees.
+- Character-centred third-person camera, with first-person toggle.
+- Lower-left virtual joystick for movement.
+- Drag on the right side of the game view to look around.
+- Build button places blocks in front of the character.
+
+## Engine
+- Kotlin: Android lifecycle, menu, touch controls, and updater entry point.
+- C++20 / OpenGL ES 3: world generation, camera, player movement, block placement, and rendering.
+- Rust: deterministic portable simulation primitives. The next engine milestone will move world/player simulation state into the Rust core and expose a narrow JNI boundary.
+
+## Current limitations
+This is an early playable foundation, not a finished survival/building game. Terrain is procedural and currently has no chunk streaming, collision/physics, persistence, inventory, or multiplayer. Those are planned as engine systems rather than bolted-on UI features.
+
+## Build
+The Android workflow builds an ARM64 debug APK. The signed release workflow publishes production APKs and updater metadata.
