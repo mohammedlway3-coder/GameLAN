@@ -49,7 +49,7 @@ jobs:
       - name: Build signed ARM64 APK
         working-directory: native_engine/android
         env:
-          GAMELAN_VERSION_CODE: ${{ github.run_number }}
+          GAMELAN_VERSION_CODE: ${{ 100000 + github.run_number }}
           GAMELAN_VERSION_NAME: ${{ github.ref_name }}
         run: gradle assembleRelease --no-daemon
       - name: Verify APK and create exact-byte delta from previous release
@@ -75,17 +75,17 @@ jobs:
                 BASE_CODE="$(gh release view "$PREVIOUS" --json body --jq '.body' | grep -o 'GameLAN-Version-Code: [0-9]*' | awk '{print $2}' | head -n1)"
                 if [ -n "$BASE_CODE" ]; then
                   DSHA="$(sha256sum release-assets/gamelan-update.gdlt | cut -d' ' -f1)"
-                  DELTA_JSON="$(jq -n --argjson fromVersionCode "$BASE_CODE" --arg fromSha256 "$BASE_SHA" --argjson toVersionCode "${{ github.run_number }}" --arg abi "arm64-v8a" --arg deltaUrl "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/gamelan-update.gdlt" --arg deltaSha256 "$DSHA" --argjson sizeBytes "$DSIZE" '{fromVersionCode:$fromVersionCode,fromSha256:$fromSha256,toVersionCode:$toVersionCode,abi:$abi,deltaUrl:$deltaUrl,deltaSha256:$deltaSha256,sizeBytes:$sizeBytes}')"
+                  DELTA_JSON="$(jq -n --argjson fromVersionCode "$BASE_CODE" --arg fromSha256 "$BASE_SHA" --argjson toVersionCode "${{ 100000 + github.run_number }}" --arg abi "arm64-v8a" --arg deltaUrl "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/gamelan-update.gdlt" --arg deltaSha256 "$DSHA" --argjson sizeBytes "$DSIZE" '{fromVersionCode:$fromVersionCode,fromSha256:$fromSha256,toVersionCode:$toVersionCode,abi:$abi,deltaUrl:$deltaUrl,deltaSha256:$deltaSha256,sizeBytes:$sizeBytes}')"
                 fi
               fi
             fi
           fi
-          jq -n --arg versionName "$GITHUB_REF_NAME" --argjson versionCode "${{ github.run_number }}" --arg apkUrl "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/gamelan-arm64-v8a.apk" --arg sha256 "$SHA" --argjson sizeBytes "$SIZE" --argjson delta "$DELTA_JSON" '{versionName:$versionName,versionCode:$versionCode,apkUrl:$apkUrl,sha256:$sha256,sizeBytes:$sizeBytes,delta:$delta}' > release-assets/latest.json
+          jq -n --arg versionName "$GITHUB_REF_NAME" --argjson versionCode "${{ 100000 + github.run_number }}" --arg apkUrl "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/gamelan-arm64-v8a.apk" --arg sha256 "$SHA" --argjson sizeBytes "$SIZE" --argjson delta "$DELTA_JSON" '{versionName:$versionName,versionCode:$versionCode,apkUrl:$apkUrl,sha256:$sha256,sizeBytes:$sizeBytes,delta:$delta}' > release-assets/latest.json
           ASSETS=(release-assets/gamelan-arm64-v8a.apk)
           if [ "$DELTA_JSON" != "null" ]; then
             ASSETS+=(release-assets/gamelan-update.gdlt)
           fi
-          NOTES="Signed GameLAN Android release. GameLAN-Version-Code: ${{ github.run_number }}"
+          NOTES="Signed GameLAN Android release. GameLAN-Version-Code: ${{ 100000 + github.run_number }}"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release edit "$GITHUB_REF_NAME" --title "GameLAN $GITHUB_REF_NAME" --notes "$NOTES"
             gh release upload "$GITHUB_REF_NAME" "${ASSETS[@]}" --clobber
