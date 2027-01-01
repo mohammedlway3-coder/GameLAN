@@ -188,7 +188,7 @@ private class GameSurfaceView(context: Context, val rendererBridge: GameRenderer
                 if (event.pointerCount >= 2) {
                     val distance = pointerDistance(event)
                     if (lastPinchDistance > 0f) {
-                        zoomDistance = (zoomDistance + (lastPinchDistance - distance) * .018f).coerceIn(2.8f, 12f)
+                        zoomDistance = (zoomDistance + (lastPinchDistance - distance) * .018f).coerceIn(1.25f, 18f)
                         rendererBridge.setCameraZoom(zoomDistance)
                     }
                     lastPinchDistance = distance
