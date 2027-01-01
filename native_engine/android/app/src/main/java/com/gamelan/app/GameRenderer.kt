@@ -4,7 +4,8 @@ import android.opengl.GLSurfaceView
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
-class GameRenderer(private val onFailure: (String) -> Unit, private val onSave: (String) -> Unit, private val savedWorld: String) : GLSurfaceView.Renderer {
+class GameRenderer(private val onFailure: (String) -> Unit, private val onSave: (String) -> Unit, savedWorld: String) : GLSurfaceView.Renderer {
+    @Volatile private var latestSnapshot = savedWorld
     @Volatile private var failed = false
     @Volatile private var moveX = 0f
     @Volatile private var moveY = 0f
@@ -27,8 +28,8 @@ class GameRenderer(private val onFailure: (String) -> Unit, private val onSave: 
             if (!nativeOnSurfaceCreated()) {
                 failed = true
                 onFailure("The world renderer could not initialize its OpenGL pipeline.")
-            } else if (savedWorld.isNotBlank()) {
-                nativeLoadWorld(savedWorld)
+            } else if (latestSnapshot.isNotBlank()) {
+                nativeLoadWorld(latestSnapshot)
             }
         } catch (e: Throwable) { report("Native renderer initialization failed", e) }
     }
@@ -70,7 +71,8 @@ class GameRenderer(private val onFailure: (String) -> Unit, private val onSave: 
             nativeOnDrawFrame()
             if (now - lastSaveNanos >= 5_000_000_000L) {
                 lastSaveNanos = now
-                onSave(nativeSaveWorld())
+                latestSnapshot = nativeSaveWorld()
+                onSave(latestSnapshot)
             }
         }
     }
