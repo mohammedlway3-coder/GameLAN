@@ -1,4 +1,5 @@
 #include <GLES3/gl3.h>
+#include "gamelan/engine_runtime.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -22,6 +23,7 @@ float yaw = 0.0F, pitch = -0.10F, cameraDistance = 5.5F;
 float verticalVelocity = 0.0F;
 bool grounded = true;
 int selectedMaterial = 0;
+EngineRuntime simulationClock{60.0, 0.25, 5};
 bool firstPerson = false;
 constexpr float pi = 3.14159265358979323846F;
 V3 add(V3 a,V3 b){return {a.x+b.x,a.y+b.y,a.z+b.z};}
@@ -124,19 +126,23 @@ void buildStaticWorld(){
  uploadStatic(landmarkBuffer,landmarkMesh,landmarkVertexCount);
 }
 }
-bool initialize_android_renderer() noexcept {blocks.clear();player={0,terrain(0,0),0};yaw=0;pitch=-.10F;cameraDistance=5.5F;verticalVelocity=0;grounded=true;selectedMaterial=0;firstPerson=false;if(!init())return false;buildStaticWorld();return true;}
+bool initialize_android_renderer() noexcept {blocks.clear();player={0,terrain(0,0),0};yaw=0;pitch=-.10F;cameraDistance=5.5F;verticalVelocity=0;grounded=true;selectedMaterial=0;simulationClock.reset();firstPerson=false;if(!init())return false;buildStaticWorld();return true;}
 void resize_android_renderer(int w,int h) noexcept {width=std::max(1,w);height=std::max(1,h);glViewport(0,0,width,height);}
 void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds) noexcept {
- const float dt=std::clamp(deltaSeconds,0.0F,.05F);
  yaw-=lx*.045F;pitch=std::clamp(pitch-ly*.035F,-.85F,.65F);
+ const FrameStep frame=simulationClock.advance(double(deltaSeconds));
+ constexpr float fixedDt=1.0F/60.0F;
  const float forward=-my,side=mx;
  V3 f{std::sin(yaw),0,-std::cos(yaw)},r{std::cos(yaw),0,std::sin(yaw)};
  V3 velocity=add(scale(f,forward),scale(r,side));float length=std::sqrt(dot(velocity,velocity));
- if(length>.01F){velocity=scale(velocity,1.0F/std::max(1.0F,length));player=add(player,scale(velocity,6.3F*dt));}
- const float floor=terrain(player.x,player.z);
- verticalVelocity-=18.0F*dt;
- player.y+=verticalVelocity*dt;
- if(player.y<=floor){player.y=floor;verticalVelocity=0;grounded=true;}
+ if(length>.01F)velocity=scale(velocity,1.0F/std::max(1.0F,length));
+ for(std::uint32_t tick=0;tick<frame.fixed_updates;++tick){
+  if(length>.01F)player=add(player,scale(velocity,6.3F*fixedDt));
+  const float floor=terrain(player.x,player.z);
+  verticalVelocity-=18.0F*fixedDt;
+  player.y+=verticalVelocity*fixedDt;
+  if(player.y<=floor){player.y=floor;verticalVelocity=0;grounded=true;}
+ }
 }
 void set_android_camera_mode(bool first) noexcept {firstPerson=first;}
 void set_android_camera_zoom(float distance) noexcept {cameraDistance=std::clamp(distance,2.8F,12.0F);}
