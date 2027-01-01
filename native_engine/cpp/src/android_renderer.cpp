@@ -138,7 +138,7 @@ void buildStaticWorld(){
 bool initialize_android_renderer() noexcept {blocks.clear();player={0,terrain(0,0),0};yaw=0;pitch=-.10F;cameraDistance=5.5F;smoothedCameraDistance=5.5F;horizontalVelocity={0,0,0};cameraPosition={0,3,6};verticalVelocity=0;grounded=true;selectedMaterial=0;simulationClock.reset();firstPerson=false;if(!init())return false;buildStaticWorld();return true;}
 void resize_android_renderer(int w,int h) noexcept {width=std::max(1,w);height=std::max(1,h);glViewport(0,0,width,height);}
 void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds) noexcept {
- yaw-=lx*.045F;pitch=std::clamp(pitch-ly*.035F,-.72F,.62F);
+ yaw-=lx*.65F;pitch=std::clamp(pitch-ly*.45F,-.72F,.62F);
  dayPhase=std::fmod(dayPhase+std::max(0.0F,deltaSeconds)*.012F,1.0F);
  const FrameStep frame=simulationClock.advance(double(deltaSeconds));
  constexpr float fixedDt=1.0F/60.0F;
