@@ -14,7 +14,9 @@ struct Vertex { float x, y, z, r, g, b; };
 struct Block { int x, y, z, material; };
 GLuint program = 0, buffer = 0, terrainBuffer = 0, landmarkBuffer = 0;
 GLsizei terrainVertexCount = 0, landmarkVertexCount = 0;
-GLint mvpLoc = -1;
+GLint mvpLoc = -1, eyeLoc = -1, fogLoc = -1;
+V3 renderEye{0,0,0};
+float dayPhase = .22F;
 int width = 1, height = 1;
 std::vector<Block> blocks;
 std::vector<Vertex> terrainMesh, landmarkMesh;
@@ -47,12 +49,12 @@ std::array<float,16> lookAt(V3 eye,V3 center,V3 up){
 }
 GLuint shader(GLenum type,const char*src){GLuint s=glCreateShader(type);glShaderSource(s,1,&src,nullptr);glCompileShader(s);GLint ok=0;glGetShaderiv(s,GL_COMPILE_STATUS,&ok);if(!ok){glDeleteShader(s);return 0;}return s;}
 bool init(){
- const char*vs="#version 300 es\nin vec3 aPosition;in vec3 aColor;uniform mat4 uMvp;out vec3 vColor;void main(){vColor=aColor;gl_Position=uMvp*vec4(aPosition,1.0);}";
- const char*fs="#version 300 es\nprecision mediump float;in vec3 vColor;out vec4 fragColor;void main(){fragColor=vec4(vColor,1.0);}";
+ const char*vs="#version 300 es\nin vec3 aPosition;in vec3 aColor;uniform mat4 uMvp;out vec3 vColor;out vec3 vWorld;void main(){vColor=aColor;vWorld=aPosition;gl_Position=uMvp*vec4(aPosition,1.0);}";
+ const char*fs="#version 300 es\nprecision mediump float;in vec3 vColor;in vec3 vWorld;uniform vec3 uEye;uniform vec3 uFogColor;out vec4 fragColor;void main(){float fog=smoothstep(52.0,118.0,length(vWorld-uEye));fragColor=vec4(mix(vColor,uFogColor,fog),1.0);}";
  GLuint v=shader(GL_VERTEX_SHADER,vs),f=shader(GL_FRAGMENT_SHADER,fs);if(!v||!f)return false;
  program=glCreateProgram();glAttachShader(program,v);glAttachShader(program,f);glBindAttribLocation(program,0,"aPosition");glBindAttribLocation(program,1,"aColor");glLinkProgram(program);glDeleteShader(v);glDeleteShader(f);
  GLint ok=0;glGetProgramiv(program,GL_LINK_STATUS,&ok);if(!ok){glDeleteProgram(program);program=0;return false;}
- mvpLoc=glGetUniformLocation(program,"uMvp");buffer=0;terrainBuffer=0;landmarkBuffer=0;glGenBuffers(1,&buffer);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);return buffer!=0;
+ mvpLoc=glGetUniformLocation(program,"uMvp");eyeLoc=glGetUniformLocation(program,"uEye");fogLoc=glGetUniformLocation(program,"uFogColor");buffer=0;terrainBuffer=0;landmarkBuffer=0;glGenBuffers(1,&buffer);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);return buffer!=0;
 }
 void quad(std::vector<Vertex>&o,V3 a,V3 b,V3 c,V3 d,float r,float g,float bl){
  Vertex v[]={{a.x,a.y,a.z,r,g,bl},{b.x,b.y,b.z,r,g,bl},{c.x,c.y,c.z,r,g,bl},{a.x,a.y,a.z,r,g,bl},{c.x,c.y,c.z,r,g,bl},{d.x,d.y,d.z,r,g,bl}};
@@ -67,7 +69,7 @@ void cube(std::vector<Vertex>&o,float x,float y,float z,float h,float r,float g,
 }
 void bindAndDraw(GLuint handle,GLsizei count,const std::array<float,16>&m){
  if(!handle||count<=0)return;
- glUseProgram(program);glUniformMatrix4fv(mvpLoc,1,GL_FALSE,m.data());glBindBuffer(GL_ARRAY_BUFFER,handle);
+ glUseProgram(program);glUniformMatrix4fv(mvpLoc,1,GL_FALSE,m.data());glUniform3f(eyeLoc,renderEye.x,renderEye.y,renderEye.z);glUniform3f(fogLoc,.43F,.64F,.76F);glBindBuffer(GL_ARRAY_BUFFER,handle);
  glEnableVertexAttribArray(0);glEnableVertexAttribArray(1);
  glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(Vertex),nullptr);
  glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,sizeof(Vertex),reinterpret_cast<void*>(sizeof(float)*3));
@@ -129,7 +131,7 @@ void buildStaticWorld(){
 bool initialize_android_renderer() noexcept {blocks.clear();player={0,terrain(0,0),0};yaw=0;pitch=-.10F;cameraDistance=5.5F;verticalVelocity=0;grounded=true;selectedMaterial=0;simulationClock.reset();firstPerson=false;if(!init())return false;buildStaticWorld();return true;}
 void resize_android_renderer(int w,int h) noexcept {width=std::max(1,w);height=std::max(1,h);glViewport(0,0,width,height);}
 void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds) noexcept {
- yaw-=lx*.045F;pitch=std::clamp(pitch-ly*.035F,-.85F,.65F);
+ yaw-=lx*.045F;pitch=std::clamp(pitch-ly*.035F,-.85F,.65F);dayPhase=std::fmod(dayPhase+std::max(0.0F,deltaSeconds)*.012F,1.0F);
  const FrameStep frame=simulationClock.advance(double(deltaSeconds));
  constexpr float fixedDt=1.0F/60.0F;
  const float forward=-my,side=mx;
@@ -156,11 +158,12 @@ void tap_build_world(bool remove) noexcept {
  int y=top==blocks.end()?1:top->y+1;if(y<16&&blocks.size()<1500)blocks.push_back({x,y,z,selectedMaterial});
 }
 void render_android_frame() noexcept {
- glClearColor(.38F,.62F,.78F,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);if(!program)return;
+ const float daylight=.5F+.5F*std::sin(dayPhase*2.0F*pi);
+ glClearColor(.055F+.30F*daylight,.09F+.43F*daylight,.18F+.52F*daylight,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);if(!program)return;
  V3 forward{std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch)};
  V3 eye=firstPerson?add(player,{0,1.55F,0}):add(player,{-forward.x*cameraDistance,2.6F+cameraDistance*.13F,-forward.z*cameraDistance});
  V3 target=firstPerson?add(eye,scale(forward,8.0F)):add(player,{0,1.0F,0});
- auto m=mul(perspective(float(width)/float(height)),lookAt(eye,target,{0,1,0}));
+ renderEye=eye;auto m=mul(perspective(float(width)/float(height)),lookAt(eye,target,{0,1,0}));
  std::vector<Vertex>world;world.reserve(36U*(blocks.size()+4U));
  // Static terrain and landmark meshes are generated once at renderer startup.
  // Player body is visible in third person; first person places the camera at eye height.
