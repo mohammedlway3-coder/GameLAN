@@ -112,7 +112,7 @@ class MainActivity : Activity() {
         val remove = button("− REMOVE").apply { textSize = 11f; background = rounded(Color.rgb(154, 65, 65), 12); setOnClickListener { renderer.removeBlock() } }
         root.addView(remove, FrameLayout.LayoutParams(104, 44, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, 16, 28) })
         val jump = button("↑ JUMP").apply { textSize = 12f; background = rounded(Color.rgb(45, 135, 100), 12); setOnClickListener { renderer.jump() } }
-        root.addView(jump, FrameLayout.LayoutParams(92, 46, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, 138, 30) })
+        root.addView(jump, FrameLayout.LayoutParams(92, 46, Gravity.TOP or Gravity.END).apply { setMargins(0, 76, 16, 0) })
         val palette = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = rounded(Color.argb(190, 12, 22, 38), 16); setPadding(5, 5, 5, 5) }
         val materials = listOf("BLUE", "RED", "GOLD", "GREEN", "PURPLE")
         val materialColors = listOf(Color.rgb(55,145,220), Color.rgb(220,75,60), Color.rgb(220,160,45), Color.rgb(55,170,105), Color.rgb(145,90,205))
@@ -178,11 +178,12 @@ private class GameSurfaceView(context: Context, val rendererBridge: GameRenderer
     private var lastX = 0f
     private var lastY = 0f
     private var lastPinchDistance = 0f
-    private var zoomDistance = 5.5f
+    private var zoomDistance = rendererBridge.currentCameraZoom()
+    private var activeLookPointer = -1
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { lastX = event.x; lastY = event.y; return true }
-            MotionEvent.ACTION_POINTER_DOWN -> { if (event.pointerCount >= 2) lastPinchDistance = pointerDistance(event); return true }
+            MotionEvent.ACTION_DOWN -> { activeLookPointer = if (event.x > width * .38f) event.getPointerId(0) else -1; lastX = event.x; lastY = event.y; return true }
+            MotionEvent.ACTION_POINTER_DOWN -> { if (event.pointerCount >= 2) { lastPinchDistance = pointerDistance(event); activeLookPointer = -1 }; return true }
             MotionEvent.ACTION_MOVE -> {
                 if (event.pointerCount >= 2) {
                     val distance = pointerDistance(event)
@@ -195,11 +196,16 @@ private class GameSurfaceView(context: Context, val rendererBridge: GameRenderer
                 }
                 val dx = event.x - lastX; val dy = event.y - lastY
                 lastX = event.x; lastY = event.y
-                if (event.x > width * .38f) rendererBridge.look(dx / width.coerceAtLeast(1), dy / height.coerceAtLeast(1))
+                if (activeLookPointer >= 0) rendererBridge.look(dx / width.coerceAtLeast(1), dy / height.coerceAtLeast(1))
                 return true
             }
-            MotionEvent.ACTION_POINTER_UP -> { lastPinchDistance = 0f; return true }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { lastPinchDistance = 0f; performClick(); return true }
+            MotionEvent.ACTION_POINTER_UP -> {
+                lastPinchDistance = 0f
+                val remaining = if (event.actionIndex == 0) 1 else 0
+                if (remaining < event.pointerCount) { lastX = event.getX(remaining); lastY = event.getY(remaining); activeLookPointer = event.getPointerId(remaining) }
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { lastPinchDistance = 0f; activeLookPointer = -1; performClick(); return true }
         }
         return true
     }
