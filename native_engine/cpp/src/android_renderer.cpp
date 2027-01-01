@@ -162,8 +162,8 @@ void tap_build_world(bool remove) noexcept {
 }
 std::string save_android_world() {
  std::ostringstream out;
- out<<std::fixed<<std::setprecision(5)<<"GLW1 "<<player.x<<' '<<player.y<<' '<<player.z<<' '<<yaw<<' '<<pitch<<' '<<cameraDistance<<' '<<firstPerson<<' '<<blocks.size()<<'\\n';
- for(const auto&b:blocks)out<<b.x<<' '<<b.y<<' '<<b.z<<' '<<b.material<<'\\n';
+ out<<std::fixed<<std::setprecision(5)<<"GLW1 "<<player.x<<' '<<player.y<<' '<<player.z<<' '<<yaw<<' '<<pitch<<' '<<cameraDistance<<' '<<firstPerson<<' '<<blocks.size()<<'\n';
+ for(const auto&b:blocks)out<<b.x<<' '<<b.y<<' '<<b.z<<' '<<b.material<<'\n';
  return out.str();
 }
 bool load_android_world(const std::string&data) noexcept {
