@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <iterator>
 #include <vector>
 
 namespace gamelan {
@@ -14,6 +15,7 @@ GLuint program = 0, buffer = 0;
 GLint mvpLoc = -1;
 int width = 1, height = 1;
 std::vector<Block> blocks;
+std::vector<Vertex> terrainMesh, landmarkMesh;
 V3 player{0, 0, 0};
 float yaw = 0.0F, pitch = -0.10F;
 bool firstPerson = false;
@@ -66,15 +68,31 @@ void draw(const std::vector<Vertex>&v,const std::array<float,16>&m){
  glDrawArrays(GL_TRIANGLES,0,GLsizei(v.size()));glDisableVertexAttribArray(0);glDisableVertexAttribArray(1);
 }
 float terrain(float x,float z){return .16F*std::sin(x*.16F)*std::cos(z*.13F)+.08F*std::sin((x+z)*.23F);}
+void buildStaticWorld(){
+ terrainMesh.clear(); landmarkMesh.clear(); terrainMesh.reserve(96U*96U*6U); landmarkMesh.reserve(200U*36U);
+ constexpr int extent=48;
+ for(int z=-extent;z<extent;z++)for(int x=-extent;x<extent;x++){
+  float x0=float(x),x1=x0+1,z0=float(z),z1=z0+1;
+  float h00=terrain(x0,z0),h10=terrain(x1,z0),h11=terrain(x1,z1),h01=terrain(x0,z1);
+  float shade=.78F+.08F*std::sin(x0*.31F+z0*.17F);
+  quad(terrainMesh,{x0,h00,z0},{x1,h10,z0},{x1,h11,z1},{x0,h01,z1},.20F*shade,.48F*shade,.24F*shade);
+ }
+ for(int z=-44;z<=44;z+=8)for(int x=-44;x<=44;x+=8){
+  if((x*x+z*z)<100||((x*13+z*7)%5)==0)continue;
+  float h=terrain(float(x),float(z));
+  cube(landmarkMesh,float(x),h+.65F,float(z),.16F,.34F,.22F,.12F);
+  cube(landmarkMesh,float(x),h+1.55F,float(z),.78F,.12F,.39F,.22F);
+ }
 }
-bool initialize_android_renderer() noexcept {blocks.clear();player={0,0,0};yaw=0;pitch=-.10F;firstPerson=false;return init();}
+}
+bool initialize_android_renderer() noexcept {blocks.clear();player={0,terrain(0,0),0};yaw=0;pitch=-.10F;firstPerson=false;if(!init())return false;buildStaticWorld();return true;}
 void resize_android_renderer(int w,int h) noexcept {width=std::max(1,w);height=std::max(1,h);glViewport(0,0,width,height);}
 void update_android_input(float mx,float my,float lx,float ly) noexcept {
  yaw-=lx*.045F;pitch=std::clamp(pitch-ly*.035F,-.85F,.65F);
  const float forward=-my,side=mx;
  V3 f{std::sin(yaw),0,-std::cos(yaw)},r{std::cos(yaw),0,std::sin(yaw)};
  V3 velocity=add(scale(f,forward),scale(r,side));float length=std::sqrt(dot(velocity,velocity));
- if(length>.01F){velocity=scale(velocity,1.0F/std::max(1.0F,length));player=add(player,scale(velocity,.105F));}
+ if(length>.01F){velocity=scale(velocity,1.0F/std::max(1.0F,length));player=add(player,scale(velocity,.105F));player.y=terrain(player.x,player.z);}
 }
 void set_android_camera_mode(bool first) noexcept {firstPerson=first;}
 void tap_build_world(bool remove) noexcept {
@@ -114,7 +132,8 @@ void render_android_frame() noexcept {
   cube(world,player.x-.22F,player.y+.48F,player.z,.13F,.20F,.25F,.36F);
   cube(world,player.x+.22F,player.y+.48F,player.z,.13F,.20F,.25F,.36F);
  }
- for(const auto&b:blocks)cube(world,float(b.x),terrain(float(b.x),float(b.z))+float(b.y)*.92F,float(b.z),.45F,.22F,.58F,.91F);
+ draw(terrainMesh,m);draw(landmarkMesh,m);
+ for(const auto&b:blocks)cube(world,float(b.x),terrain(float(b.x),float(b.z))+.46F+float(b.y-1)*.92F,float(b.z),.45F,.22F,.58F,.91F);
  draw(world,m);
 }
 }
