@@ -14,10 +14,12 @@ class MainActivity:Activity(){
  private var surface:GameSurfaceView?=null
  private lateinit var root:FrameLayout
  private lateinit var status:TextView
+ private lateinit var updater:GameLanUpdater
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
   window.statusBarColor=Color.rgb(7,12,20);window.navigationBarColor=Color.rgb(7,12,20)
   root=FrameLayout(this).apply{setBackgroundColor(Color.rgb(7,12,20))}
-  status=TextView(this).apply{text="BLOCKWORKS\nTap a tile to place a block • Hold to remove";textSize=15f;gravity=Gravity.CENTER;setTextColor(Color.rgb(235,245,255));setPadding(18,22,18,22);setBackgroundColor(Color.argb(210,10,18,30))}
+  status=TextView(this).apply{text="BLOCKWORKS\nTap a tile to place a block • Hold to remove\nTap here to check for updates";textSize=15f;gravity=Gravity.CENTER;setTextColor(Color.rgb(235,245,255));setPadding(18,22,18,22);setBackgroundColor(Color.argb(210,10,18,30));isClickable=true;setOnClickListener{updater.check()}}
+  updater=GameLanUpdater(this){message->status.text="BLOCKWORKS\n$message\nTap here to check again"}
   root.addView(status,FrameLayout.LayoutParams(-1,-2,Gravity.TOP));setContentView(root);startGame()
  }
  private fun startGame(){
