@@ -2,28 +2,34 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <iterator>
+#include <cstdint>
 #include <vector>
+
 namespace gamelan {
 namespace {
-struct V3 { float x,y,z; };
-struct Vertex { float x,y,z,r,g,b; };
-struct Block { int x,z,level; };
-GLuint program=0, buffer=0;
-GLint mvpLoc=-1;
-int width=1,height=1;
+struct V3 { float x, y, z; };
+struct Vertex { float x, y, z, r, g, b; };
+struct Block { int x, y, z; };
+GLuint program = 0, buffer = 0;
+GLint mvpLoc = -1;
+int width = 1, height = 1;
 std::vector<Block> blocks;
-constexpr float pi=3.14159265358979323846F;
+V3 player{0, 0, 0};
+float yaw = 0.0F, pitch = -0.10F;
+bool firstPerson = false;
+constexpr float pi = 3.14159265358979323846F;
+V3 add(V3 a,V3 b){return {a.x+b.x,a.y+b.y,a.z+b.z};}
 V3 sub(V3 a,V3 b){return {a.x-b.x,a.y-b.y,a.z-b.z};}
-V3 cross(V3 a,V3 b){return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};}
+V3 scale(V3 a,float s){return {a.x*s,a.y*s,a.z*s};}
 float dot(V3 a,V3 b){return a.x*b.x+a.y*b.y+a.z*b.z;}
-V3 norm(V3 v){float n=std::sqrt(std::max(0.000001F,dot(v,v)));return {v.x/n,v.y/n,v.z/n};}
+V3 cross(V3 a,V3 b){return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};}
+V3 norm(V3 v){float n=std::sqrt(std::max(.000001F,dot(v,v)));return scale(v,1.0F/n);}
 std::array<float,16> identity(){return {1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};}
 std::array<float,16> mul(const std::array<float,16>&a,const std::array<float,16>&b){
- std::array<float,16> o{};for(int c=0;c<4;c++)for(int r=0;r<4;r++)for(int k=0;k<4;k++)o[c*4+r]+=a[k*4+r]*b[c*4+k];return o;
+ std::array<float,16>o{};for(int c=0;c<4;c++)for(int r=0;r<4;r++)for(int k=0;k<4;k++)o[c*4+r]+=a[k*4+r]*b[c*4+k];return o;
 }
 std::array<float,16> perspective(float aspect){
- float f=1.0F/std::tan(55.0F*pi/360.0F),n=0.1F,z=80.0F;std::array<float,16>m{};
+ float f=1.0F/std::tan(60.0F*pi/360.0F),n=.1F,z=180.0F;std::array<float,16>m{};
  m[0]=f/aspect;m[5]=f;m[10]=(z+n)/(n-z);m[11]=-1;m[14]=(2*z*n)/(n-z);return m;
 }
 std::array<float,16> lookAt(V3 eye,V3 center,V3 up){
@@ -44,37 +50,71 @@ void quad(std::vector<Vertex>&o,V3 a,V3 b,V3 c,V3 d,float r,float g,float bl){
  Vertex v[]={{a.x,a.y,a.z,r,g,bl},{b.x,b.y,b.z,r,g,bl},{c.x,c.y,c.z,r,g,bl},{a.x,a.y,a.z,r,g,bl},{c.x,c.y,c.z,r,g,bl},{d.x,d.y,d.z,r,g,bl}};
  o.insert(o.end(),std::begin(v),std::end(v));
 }
-void cube(std::vector<Vertex>&o,const Block&b){
- float x=float(b.x),z=float(b.z),y=.5F+float(b.level),h=.46F;
+void cube(std::vector<Vertex>&o,float x,float y,float z,float h,float r,float g,float b){
  V3 a{x-h,y-h,z-h},bb{x-h,y-h,z+h},c{x-h,y+h,z-h},d{x-h,y+h,z+h};
- V3 e{x+h,y-h,z-h},f{x+h,y-h,z+h},g{x+h,y+h,z-h},hh{x+h,y+h,z+h};
- float t=std::min(.12F,float(b.level)*.025F);
- quad(o,bb,f,hh,d,.24F+t,.62F,.92F);quad(o,e,a,c,g,.12F,.39F,.68F);
- quad(o,a,bb,d,c,.18F,.49F,.78F);quad(o,f,e,g,hh,.16F,.45F,.73F);
- quad(o,c,d,hh,g,.38F+t,.75F,.98F);quad(o,a,e,f,bb,.10F,.32F,.56F);
+ V3 e{x+h,y-h,z-h},f{x+h,y-h,z+h},gg{x+h,y+h,z-h},hh{x+h,y+h,z+h};
+ quad(o,bb,f,hh,d,r*.82F,g*.82F,b*.82F);quad(o,e,a,c,gg,r*.55F,g*.55F,b*.55F);
+ quad(o,a,bb,d,c,r*.72F,g*.72F,b*.72F);quad(o,f,e,gg,hh,r*.62F,g*.62F,b*.62F);
+ quad(o,c,d,hh,gg,r,g,b);quad(o,a,e,f,bb,r*.42F,g*.42F,b*.42F);
 }
-void draw(const std::vector<Vertex>&v,GLenum mode,const std::array<float,16>&m){
+void draw(const std::vector<Vertex>&v,const std::array<float,16>&m){
  if(v.empty())return;glUseProgram(program);glUniformMatrix4fv(mvpLoc,1,GL_FALSE,m.data());glBindBuffer(GL_ARRAY_BUFFER,buffer);
  glBufferData(GL_ARRAY_BUFFER,GLsizeiptr(v.size()*sizeof(Vertex)),v.data(),GL_DYNAMIC_DRAW);
  glEnableVertexAttribArray(0);glEnableVertexAttribArray(1);
  glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(Vertex),nullptr);
  glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,sizeof(Vertex),reinterpret_cast<void*>(sizeof(float)*3));
- glDrawArrays(mode,0,GLsizei(v.size()));glDisableVertexAttribArray(0);glDisableVertexAttribArray(1);
+ glDrawArrays(GL_TRIANGLES,0,GLsizei(v.size()));glDisableVertexAttribArray(0);glDisableVertexAttribArray(1);
 }
+float terrain(float x,float z){return .16F*std::sin(x*.16F)*std::cos(z*.13F)+.08F*std::sin((x+z)*.23F);}
 }
-bool initialize_android_renderer() noexcept {blocks.clear();return init();}
+bool initialize_android_renderer() noexcept {blocks.clear();player={0,0,0};yaw=0;pitch=-.10F;firstPerson=false;return init();}
 void resize_android_renderer(int w,int h) noexcept {width=std::max(1,w);height=std::max(1,h);glViewport(0,0,width,height);}
-void tap_build_world(float x,float y,bool remove) noexcept {
- int cx=std::clamp(int(x*8.0F)-4,-4,3),cz=std::clamp(int(y*8.0F)-4,-4,3);auto top=blocks.end();
- for(auto it=blocks.begin();it!=blocks.end();++it)if(it->x==cx&&it->z==cz&&(top==blocks.end()||it->level>top->level))top=it;
- if(remove){if(top!=blocks.end())blocks.erase(top);return;}
- int level=top==blocks.end()?0:top->level+1;if(level<12&&blocks.size()<400)blocks.push_back({cx,cz,level});
+void update_android_input(float mx,float my,float lx,float ly) noexcept {
+ yaw-=lx*.045F;pitch=std::clamp(pitch-ly*.035F,-.85F,.65F);
+ const float forward=-my,side=mx;
+ V3 f{std::sin(yaw),0,-std::cos(yaw)},r{std::cos(yaw),0,std::sin(yaw)};
+ V3 velocity=add(scale(f,forward),scale(r,side));float length=std::sqrt(dot(velocity,velocity));
+ if(length>.01F){velocity=scale(velocity,1.0F/std::max(1.0F,length));player=add(player,scale(velocity,.105F));}
 }
-void render_android_frame(float) noexcept {
- glClearColor(.035F,.055F,.085F,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);if(!program)return;
- auto view=lookAt({9,10.5F,12},{0,0,0},{0,1,0});auto proj=perspective(float(width)/float(height));auto m=mul(proj,view);
- std::vector<Vertex>grid;grid.reserve(72);
- for(int i=-4;i<=4;i++){float p=float(i),s=i==0?.32F:.19F;grid.push_back({p,.015F,-4,s,.34F,.39F});grid.push_back({p,.015F,4,s,.34F,.39F});grid.push_back({-4,.015F,p,s,.34F,.39F});grid.push_back({4,.015F,p,s,.34F,.39F});}
- draw(grid,GL_LINES,m);std::vector<Vertex>world;world.reserve(blocks.size()*36);for(const auto&b:blocks)cube(world,b);draw(world,GL_TRIANGLES,m);
+void set_android_camera_mode(bool first) noexcept {firstPerson=first;}
+void tap_build_world(bool remove) noexcept {
+ V3 f{std::sin(yaw),0,-std::cos(yaw)};
+ int x=int(std::round(player.x+f.x*3.0F)),z=int(std::round(player.z+f.z*3.0F));
+ auto top=blocks.end();for(auto it=blocks.begin();it!=blocks.end();++it)if(it->x==x&&it->z==z&&(top==blocks.end()||it->y>top->y))top=it;
+ if(remove){if(top!=blocks.end())blocks.erase(top);return;}
+ int y=top==blocks.end()?1:top->y+1;if(y<16&&blocks.size()<1500)blocks.push_back({x,y,z});
+}
+void render_android_frame() noexcept {
+ glClearColor(.38F,.62F,.78F,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);if(!program)return;
+ V3 forward{std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch)};
+ V3 eye=firstPerson?add(player,{0,1.55F,0}):add(player,{-forward.x*5.5F,3.3F,-forward.z*5.5F});
+ V3 target=firstPerson?add(eye,scale(forward,8.0F)):add(player,{0,1.0F,0});
+ auto m=mul(perspective(float(width)/float(height)),lookAt(eye,target,{0,1,0}));
+ std::vector<Vertex>world;world.reserve(90000);
+ // A broad, gently rolling world floor with per-vertex height and natural colour variation.
+ constexpr int extent=48;
+ for(int z=-extent;z<extent;z++)for(int x=-extent;x<extent;x++){
+  float x0=float(x),x1=x0+1,z0=float(z),z1=z0+1;
+  float h00=terrain(x0,z0),h10=terrain(x1,z0),h11=terrain(x1,z1),h01=terrain(x0,z1);
+  float shade=.78F+.08F*std::sin(x0*.31F+z0*.17F);
+  V3 a{x0,h00,z0},b{x1,h10,z0},c{x1,h11,z1},d{x0,h01,z1};
+  quad(world,a,b,c,d,.20F*shade,.48F*shade,.24F*shade);
+ }
+ // Scattered low-poly trees provide scale and landmarks across the explorable area.
+ for(int z=-44;z<=44;z+=8)for(int x=-44;x<=44;x+=8){
+  if((x*x+z*z)<100||((x*13+z*7)%5)==0)continue;
+  float h=terrain(float(x),float(z));
+  cube(world,float(x),h+.65F,float(z),.16F,.34F,.22F,.12F);
+  cube(world,float(x),h+1.55F,float(z),.78F,.12F,.39F,.22F);
+ }
+ // Player body is visible in third person; first person places the camera at eye height.
+ if(!firstPerson){
+  cube(world,player.x,player.y+1.05F,player.z,.34F,.92F,.55F,.22F);
+  cube(world,player.x,player.y+1.62F,player.z,.23F,.95F,.76F,.57F);
+  cube(world,player.x-.22F,player.y+.48F,player.z,.13F,.20F,.25F,.36F);
+  cube(world,player.x+.22F,player.y+.48F,player.z,.13F,.20F,.25F,.36F);
+ }
+ for(const auto&b:blocks)cube(world,float(b.x),terrain(float(b.x),float(b.z))+float(b.y)*.92F,float(b.z),.45F,.22F,.58F,.91F);
+ draw(world,m);
 }
 }
