@@ -24,8 +24,12 @@ int width = 1, height = 1;
 std::vector<Block> blocks;
 std::vector<Vertex> terrainMesh, landmarkMesh;
 V3 player{0, 0, 0};
+V3 horizontalVelocity{0, 0, 0};
+V3 cameraPosition{0, 3, 6};
 float yaw = 0.0F, pitch = -0.10F, cameraDistance = 5.5F;
+float smoothedCameraDistance = 5.5F;
 float verticalVelocity = 0.0F;
+float characterWalkPhase = 0.0F;
 bool grounded = true;
 int selectedMaterial = 0;
 EngineRuntime simulationClock{60.0, 0.25, 5};
@@ -131,26 +135,36 @@ void buildStaticWorld(){
  uploadStatic(landmarkBuffer,landmarkMesh,landmarkVertexCount);
 }
 }
-bool initialize_android_renderer() noexcept {blocks.clear();player={0,terrain(0,0),0};yaw=0;pitch=-.10F;cameraDistance=5.5F;verticalVelocity=0;grounded=true;selectedMaterial=0;simulationClock.reset();firstPerson=false;if(!init())return false;buildStaticWorld();return true;}
+bool initialize_android_renderer() noexcept {blocks.clear();player={0,terrain(0,0),0};yaw=0;pitch=-.10F;cameraDistance=5.5F;smoothedCameraDistance=5.5F;horizontalVelocity={0,0,0};cameraPosition={0,3,6};verticalVelocity=0;grounded=true;selectedMaterial=0;simulationClock.reset();firstPerson=false;if(!init())return false;buildStaticWorld();return true;}
 void resize_android_renderer(int w,int h) noexcept {width=std::max(1,w);height=std::max(1,h);glViewport(0,0,width,height);}
 void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds) noexcept {
- yaw-=lx*.045F;pitch=std::clamp(pitch-ly*.035F,-.85F,.65F);dayPhase=std::fmod(dayPhase+std::max(0.0F,deltaSeconds)*.012F,1.0F);
+ yaw-=lx*.045F;pitch=std::clamp(pitch-ly*.035F,-.72F,.62F);
+ dayPhase=std::fmod(dayPhase+std::max(0.0F,deltaSeconds)*.012F,1.0F);
  const FrameStep frame=simulationClock.advance(double(deltaSeconds));
  constexpr float fixedDt=1.0F/60.0F;
  const float forward=-my,side=mx;
  V3 f{std::sin(yaw),0,-std::cos(yaw)},r{std::cos(yaw),0,std::sin(yaw)};
- V3 velocity=add(scale(f,forward),scale(r,side));float length=std::sqrt(dot(velocity,velocity));
- if(length>.01F)velocity=scale(velocity,1.0F/std::max(1.0F,length));
+ V3 desired=add(scale(f,forward),scale(r,side));
+ const float inputLength=std::sqrt(dot(desired,desired));
+ if(inputLength>1.0F)desired=scale(desired,1.0F/inputLength);
+ const float moveSpeed=6.0F;
  for(std::uint32_t tick=0;tick<frame.fixed_updates;++tick){
-  if(length>.01F)player=add(player,scale(velocity,6.3F*fixedDt));
+  const V3 targetVelocity=scale(desired,moveSpeed);
+  const float response=(inputLength>.06F)?18.0F:12.0F;
+  const float blend=std::min(1.0F,response*fixedDt);
+  horizontalVelocity=add(horizontalVelocity,scale(sub(targetVelocity,horizontalVelocity),blend));
+  player.x+=horizontalVelocity.x*fixedDt;
+  player.z+=horizontalVelocity.z*fixedDt;
+  const float speed2=horizontalVelocity.x*horizontalVelocity.x+horizontalVelocity.z*horizontalVelocity.z;
+  if(speed2>.05F)characterWalkPhase+=std::sqrt(speed2)*fixedDt*2.2F;
   const float floor=terrain(player.x,player.z);
-  verticalVelocity-=18.0F*fixedDt;
+  verticalVelocity-=19.0F*fixedDt;
   player.y+=verticalVelocity*fixedDt;
   if(player.y<=floor){player.y=floor;verticalVelocity=0;grounded=true;}
  }
 }
 void set_android_camera_mode(bool first) noexcept {firstPerson=first;}
-void set_android_camera_zoom(float distance) noexcept {cameraDistance=std::clamp(distance,2.8F,12.0F);}
+void set_android_camera_zoom(float distance) noexcept {cameraDistance=std::clamp(distance,2.2F,16.0F);}
 void jump_android_player() noexcept {if(grounded){verticalVelocity=7.2F;grounded=false;}}
 void set_android_block_material(int material) noexcept {selectedMaterial=std::clamp(material,0,4);}
 void tap_build_world(bool remove) noexcept {
@@ -174,24 +188,37 @@ bool load_android_world(const std::string&data) noexcept {
   std::vector<Block> restored;restored.reserve(count);
   for(std::size_t i=0;i<count;++i){Block b{};if(!(in>>b.x>>b.y>>b.z>>b.material))return false;if(std::abs(b.x)>100000||std::abs(b.z)>100000||b.y<1||b.y>15||b.material<0||b.material>4)return false;restored.push_back(b);}
   std::string extra;if(in>>extra)return false;
-  blocks=std::move(restored);player={px,py,pz};yaw=loadedYaw;pitch=std::clamp(loadedPitch,-.85F,.65F);cameraDistance=std::clamp(loadedZoom,2.8F,12.0F);firstPerson=loadedFirst;return true;
+  blocks=std::move(restored);player={px,py,pz};yaw=loadedYaw;pitch=std::clamp(loadedPitch,-.85F,.65F);cameraDistance=std::clamp(loadedZoom,2.2F,16.0F);smoothedCameraDistance=cameraDistance;firstPerson=loadedFirst;horizontalVelocity={0,0,0};return true;
  }catch(...){return false;}
 }
 void render_android_frame() noexcept {
  const float daylight=.5F+.5F*std::sin(dayPhase*2.0F*pi);
  glClearColor(.055F+.30F*daylight,.09F+.43F*daylight,.18F+.52F*daylight,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);if(!program)return;
  V3 forward{std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch)};
- V3 eye=firstPerson?add(player,{0,1.55F,0}):add(player,{-forward.x*cameraDistance,2.6F+cameraDistance*.13F,-forward.z*cameraDistance});
- V3 target=firstPerson?add(eye,scale(forward,8.0F)):add(player,{0,1.0F,0});
+ smoothedCameraDistance += (cameraDistance-smoothedCameraDistance)*.16F;
+ V3 target=add(player,{0,1.18F,0});
+ V3 desiredEye=firstPerson?add(player,{0,1.62F,0}):add(target,{-forward.x*smoothedCameraDistance,1.05F+smoothedCameraDistance*.10F,-forward.z*smoothedCameraDistance});
+ const float cameraBlend=1.0F-std::exp(-12.0F/60.0F);
+ cameraPosition=add(cameraPosition,scale(sub(desiredEye,cameraPosition),cameraBlend));
+ V3 eye=firstPerson?desiredEye:cameraPosition;
+ if(firstPerson)target=add(eye,scale(forward,10.0F));
  renderEye=eye;auto m=mul(perspective(float(width)/float(height)),lookAt(eye,target,{0,1,0}));
  std::vector<Vertex>world;world.reserve(36U*(blocks.size()+4U));
  // Static terrain and landmark meshes are generated once at renderer startup.
  // Player body is visible in third person; first person places the camera at eye height.
  if(!firstPerson){
-  cube(world,player.x,player.y+1.05F,player.z,.34F,.92F,.55F,.22F);
-  cube(world,player.x,player.y+1.62F,player.z,.23F,.95F,.76F,.57F);
-  cube(world,player.x-.22F,player.y+.48F,player.z,.13F,.20F,.25F,.36F);
-  cube(world,player.x+.22F,player.y+.48F,player.z,.13F,.20F,.25F,.36F);
+  const float stride=std::sin(characterWalkPhase)*.16F;
+  const float bob=std::abs(std::sin(characterWalkPhase))*.035F;
+  const float bodyY=player.y+bob;
+  // A readable humanoid silhouette: legs, torso, arms, neck and head.
+  cube(world,player.x-.16F,bodyY+.34F+stride,player.z,.16F,.16F,.22F,.34F);
+  cube(world,player.x+.16F,bodyY+.34F-stride,player.z,.16F,.16F,.22F,.34F);
+  cube(world,player.x,bodyY+.94F,player.z,.30F,.18F,.43F,.78F);
+  cube(world,player.x-.39F,bodyY+.91F-stride*.35F,player.z,.12F,.88F,.62F,.42F);
+  cube(world,player.x+.39F,bodyY+.91F+stride*.35F,player.z,.12F,.88F,.62F,.42F);
+  cube(world,player.x,bodyY+1.30F,player.z,.10F,.78F,.48F,.31F);
+  cube(world,player.x,bodyY+1.62F,player.z,.23F,.91F,.72F,.55F);
+  cube(world,player.x,bodyY+1.82F,player.z-.035F,.12F,.20F,.13F,.10F);
  }
  bindAndDraw(terrainBuffer,terrainVertexCount,m);
  bindAndDraw(landmarkBuffer,landmarkVertexCount,m);
