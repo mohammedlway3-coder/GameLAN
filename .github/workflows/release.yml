@@ -72,7 +72,7 @@ jobs:
             if gh release download "$PREVIOUS" --pattern "gamelan-arm64-v8a.apk" --dir previous; then
               python3 scripts/create_apk_delta.py previous/gamelan-arm64-v8a.apk "$APK" release-assets/gamelan-update.gdlt --level 9 --verify
               DSIZE="$(stat -c%s release-assets/gamelan-update.gdlt)"
-            echo "Verified delta candidate: ${DSIZE} bytes; full APK: ${SIZE} bytes"
+              echo "Verified delta candidate: ${DSIZE} bytes; full APK: ${SIZE} bytes"
               if [ "$DSIZE" -lt "$SIZE" ]; then
                 BASE_SHA="$(sha256sum previous/gamelan-arm64-v8a.apk | cut -d' ' -f1)"
                 BASE_CODE="$(gh release view "$PREVIOUS" --json body --jq '.body' | grep -o 'GameLAN-Version-Code: [0-9]*' | awk '{print $2}' | head -n1)"
