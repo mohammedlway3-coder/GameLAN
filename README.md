@@ -20,3 +20,16 @@ Tagged releases use one permanent signing key. Configure this single GitHub Acti
 The JSON contains the Base64 keystore and its signing credentials. Keep both the JSON file and the original keystore backup private and safe. Never commit either file to GitHub or share them publicly.
 
 The first signed release requires a one-time uninstall/reinstall if you installed an earlier CI debug build. Later releases keep the same signing identity and update in place.
+
+
+## v0.1.6 gameplay preview
+
+This build focuses on making Blockworks controls more familiar to players coming from third-person sandbox games:
+
+- Acceleration-based movement with ground and air response.
+- A direction-facing avatar with animated limb motion.
+- Smoothed third-person orbit camera with obstruction checks against terrain and placed blocks.
+- Wider field of view and expanded pinch-zoom range, with matching touch and native camera limits.
+- First-person and third-person camera modes remain available.
+
+This is an engine preview, not a claim of feature parity with Roblox. Character rigging, full collision physics, richer environments, and on-device playtesting remain ongoing work.
