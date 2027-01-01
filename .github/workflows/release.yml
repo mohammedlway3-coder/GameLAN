@@ -1,6 +1,7 @@
 name: GameLAN signed release and delta updater
 on:
   push:
+    branches: ["v*"]
     tags: ["v*"]
 permissions:
   contents: write
@@ -93,7 +94,7 @@ jobs:
             gh release edit "$GITHUB_REF_NAME" --title "GameLAN $GITHUB_REF_NAME" --notes "$NOTES"
             gh release upload "$GITHUB_REF_NAME" "${ASSETS[@]}" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "${ASSETS[@]}" --title "GameLAN $GITHUB_REF_NAME" --notes "$NOTES"
+            gh release create "$GITHUB_REF_NAME" "${ASSETS[@]}" --target "$GITHUB_SHA" --title "GameLAN $GITHUB_REF_NAME" --notes "$NOTES"
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
