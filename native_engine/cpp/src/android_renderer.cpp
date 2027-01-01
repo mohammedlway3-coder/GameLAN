@@ -10,7 +10,7 @@ namespace gamelan {
 namespace {
 struct V3 { float x, y, z; };
 struct Vertex { float x, y, z, r, g, b; };
-struct Block { int x, y, z; };
+struct Block { int x, y, z, material; };
 GLuint program = 0, buffer = 0, terrainBuffer = 0, landmarkBuffer = 0;
 GLsizei terrainVertexCount = 0, landmarkVertexCount = 0;
 GLint mvpLoc = -1;
@@ -18,7 +18,10 @@ int width = 1, height = 1;
 std::vector<Block> blocks;
 std::vector<Vertex> terrainMesh, landmarkMesh;
 V3 player{0, 0, 0};
-float yaw = 0.0F, pitch = -0.10F;
+float yaw = 0.0F, pitch = -0.10F, cameraDistance = 5.5F;
+float verticalVelocity = 0.0F;
+bool grounded = true;
+int selectedMaterial = 0;
 bool firstPerson = false;
 constexpr float pi = 3.14159265358979323846F;
 V3 add(V3 a,V3 b){return {a.x+b.x,a.y+b.y,a.z+b.z};}
@@ -89,7 +92,10 @@ void buildStaticWorld(){
   float x0=float(x),x1=x0+1,z0=float(z),z1=z0+1;
   float h00=terrain(x0,z0),h10=terrain(x1,z0),h11=terrain(x1,z1),h01=terrain(x0,z1);
   float shade=.78F+.08F*std::sin(x0*.31F+z0*.17F);
-  quad(terrainMesh,{x0,h00,z0},{x1,h10,z0},{x1,h11,z1},{x0,h01,z1},.20F*shade,.48F*shade,.24F*shade);
+  const bool plaza=(x>=-5&&x<=5&&z>=-5&&z<=5);
+  const bool path=((std::abs(x)<=2&&std::abs(z)<40)||(std::abs(z)<=2&&std::abs(x)<40));
+  const float rr=plaza?.43F:(path?.48F:.20F),gg=plaza?.46F:(path?.37F:.48F),bb=plaza?.52F:(path?.28F:.24F);
+  quad(terrainMesh,{x0,h00,z0},{x1,h10,z0},{x1,h11,z1},{x0,h01,z1},rr*shade,gg*shade,bb*shade);
  }
  for(int z=-44;z<=44;z+=8)for(int x=-44;x<=44;x+=8){
   if((x*x+z*z)<100||((x*13+z*7)%5)==0)continue;
@@ -101,27 +107,35 @@ void buildStaticWorld(){
  uploadStatic(landmarkBuffer,landmarkMesh,landmarkVertexCount);
 }
 }
-bool initialize_android_renderer() noexcept {blocks.clear();player={0,terrain(0,0),0};yaw=0;pitch=-.10F;firstPerson=false;if(!init())return false;buildStaticWorld();return true;}
+bool initialize_android_renderer() noexcept {blocks.clear();player={0,terrain(0,0),0};yaw=0;pitch=-.10F;cameraDistance=5.5F;verticalVelocity=0;grounded=true;selectedMaterial=0;firstPerson=false;if(!init())return false;buildStaticWorld();return true;}
 void resize_android_renderer(int w,int h) noexcept {width=std::max(1,w);height=std::max(1,h);glViewport(0,0,width,height);}
-void update_android_input(float mx,float my,float lx,float ly) noexcept {
+void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds) noexcept {
+ const float dt=std::clamp(deltaSeconds,0.0F,.05F);
  yaw-=lx*.045F;pitch=std::clamp(pitch-ly*.035F,-.85F,.65F);
  const float forward=-my,side=mx;
  V3 f{std::sin(yaw),0,-std::cos(yaw)},r{std::cos(yaw),0,std::sin(yaw)};
  V3 velocity=add(scale(f,forward),scale(r,side));float length=std::sqrt(dot(velocity,velocity));
- if(length>.01F){velocity=scale(velocity,1.0F/std::max(1.0F,length));player=add(player,scale(velocity,.105F));player.y=terrain(player.x,player.z);}
+ if(length>.01F){velocity=scale(velocity,1.0F/std::max(1.0F,length));player=add(player,scale(velocity,6.3F*dt));}
+ const float floor=terrain(player.x,player.z);
+ verticalVelocity-=18.0F*dt;
+ player.y+=verticalVelocity*dt;
+ if(player.y<=floor){player.y=floor;verticalVelocity=0;grounded=true;}
 }
 void set_android_camera_mode(bool first) noexcept {firstPerson=first;}
+void set_android_camera_zoom(float distance) noexcept {cameraDistance=std::clamp(distance,2.8F,12.0F);}
+void jump_android_player() noexcept {if(grounded){verticalVelocity=7.2F;grounded=false;}}
+void set_android_block_material(int material) noexcept {selectedMaterial=std::clamp(material,0,4);}
 void tap_build_world(bool remove) noexcept {
  V3 f{std::sin(yaw),0,-std::cos(yaw)};
  int x=int(std::round(player.x+f.x*3.0F)),z=int(std::round(player.z+f.z*3.0F));
  auto top=blocks.end();for(auto it=blocks.begin();it!=blocks.end();++it)if(it->x==x&&it->z==z&&(top==blocks.end()||it->y>top->y))top=it;
  if(remove){if(top!=blocks.end())blocks.erase(top);return;}
- int y=top==blocks.end()?1:top->y+1;if(y<16&&blocks.size()<1500)blocks.push_back({x,y,z});
+ int y=top==blocks.end()?1:top->y+1;if(y<16&&blocks.size()<1500)blocks.push_back({x,y,z,selectedMaterial});
 }
 void render_android_frame() noexcept {
  glClearColor(.38F,.62F,.78F,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);if(!program)return;
  V3 forward{std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch)};
- V3 eye=firstPerson?add(player,{0,1.55F,0}):add(player,{-forward.x*5.5F,3.3F,-forward.z*5.5F});
+ V3 eye=firstPerson?add(player,{0,1.55F,0}):add(player,{-forward.x*cameraDistance,2.6F+cameraDistance*.13F,-forward.z*cameraDistance});
  V3 target=firstPerson?add(eye,scale(forward,8.0F)):add(player,{0,1.0F,0});
  auto m=mul(perspective(float(width)/float(height)),lookAt(eye,target,{0,1,0}));
  std::vector<Vertex>world;world.reserve(36U*(blocks.size()+4U));
@@ -138,7 +152,9 @@ void render_android_frame() noexcept {
  for(const auto&b:blocks){
   const float dx=float(b.x)-player.x,dz=float(b.z)-player.z;
   if(dx*dx+dz*dz>6400.0F)continue;
-  cube(world,float(b.x),terrain(float(b.x),float(b.z))+.46F+float(b.y-1)*.92F,float(b.z),.45F,.22F,.58F,.91F);
+  const float colors[5][3]={{.22F,.58F,.91F},{.95F,.34F,.24F},{.98F,.72F,.22F},{.28F,.78F,.48F},{.68F,.43F,.92F}};
+  const auto&color=colors[std::clamp(b.material,0,4)];
+  cube(world,float(b.x),terrain(float(b.x),float(b.z))+.46F+float(b.y-1)*.92F,float(b.z),.45F,color[0],color[1],color[2]);
  }
  drawDynamic(world,m);
 }
