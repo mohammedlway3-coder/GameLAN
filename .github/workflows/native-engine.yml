@@ -20,7 +20,7 @@ jobs:
     name: Rust core tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - name: Test Rust core
         working-directory: native_engine/rust/gamelan_core
@@ -30,7 +30,7 @@ jobs:
     name: C++ runtime tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Configure
         run: cmake -S native_engine/cpp -B build/native-engine -DCMAKE_BUILD_TYPE=Debug
       - name: Build
@@ -42,11 +42,14 @@ jobs:
     name: Android ARM64 native preview APK
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: ""
       - name: Install Android SDK components
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
