@@ -172,18 +172,36 @@ class MainActivity : Activity() {
 private class GameSurfaceView(context: Context, val rendererBridge: GameRenderer) : GLSurfaceView(context) {
     private var lastX = 0f
     private var lastY = 0f
+    private var lastPinchDistance = 0f
+    private var zoomDistance = 5.5f
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> { lastX = event.x; lastY = event.y; return true }
+            MotionEvent.ACTION_POINTER_DOWN -> { if (event.pointerCount >= 2) lastPinchDistance = pointerDistance(event); return true }
             MotionEvent.ACTION_MOVE -> {
+                if (event.pointerCount >= 2) {
+                    val distance = pointerDistance(event)
+                    if (lastPinchDistance > 0f) {
+                        zoomDistance = (zoomDistance + (lastPinchDistance - distance) * .018f).coerceIn(2.8f, 12f)
+                        rendererBridge.setCameraZoom(zoomDistance)
+                    }
+                    lastPinchDistance = distance
+                    return true
+                }
                 val dx = event.x - lastX; val dy = event.y - lastY
                 lastX = event.x; lastY = event.y
                 if (event.x > width * .38f) rendererBridge.look(dx / width.coerceAtLeast(1), dy / height.coerceAtLeast(1))
                 return true
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { performClick(); return true }
+            MotionEvent.ACTION_POINTER_UP -> { lastPinchDistance = 0f; return true }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { lastPinchDistance = 0f; performClick(); return true }
         }
         return true
+    }
+    private fun pointerDistance(event: MotionEvent): Float {
+        val dx = event.getX(0) - event.getX(1)
+        val dy = event.getY(0) - event.getY(1)
+        return kotlin.math.sqrt(dx * dx + dy * dy)
     }
     override fun performClick(): Boolean { super.performClick(); return true }
 }
