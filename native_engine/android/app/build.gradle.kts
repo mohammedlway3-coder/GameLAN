@@ -15,6 +15,14 @@ android {
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild { cmake { cppFlags += listOf("-std=c++20", "-Wall", "-Wextra") } }
     }
+    // Keep javac and Kotlin bytecode targets aligned for Android builds.
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
     externalNativeBuild {
         cmake { path = file("../../cpp/CMakeLists.txt"); version = "3.22.1" }
     }
