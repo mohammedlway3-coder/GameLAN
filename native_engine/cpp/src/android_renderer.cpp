@@ -5,6 +5,9 @@
 #include <cmath>
 #include <cstdint>
 #include <iterator>
+#include <iomanip>
+#include <sstream>
+#include <string>
 #include <vector>
 
 namespace gamelan {
@@ -156,6 +159,23 @@ void tap_build_world(bool remove) noexcept {
  auto top=blocks.end();for(auto it=blocks.begin();it!=blocks.end();++it)if(it->x==x&&it->z==z&&(top==blocks.end()||it->y>top->y))top=it;
  if(remove){if(top!=blocks.end())blocks.erase(top);return;}
  int y=top==blocks.end()?1:top->y+1;if(y<16&&blocks.size()<1500)blocks.push_back({x,y,z,selectedMaterial});
+}
+std::string save_android_world() {
+ std::ostringstream out;
+ out<<std::fixed<<std::setprecision(5)<<"GLW1 "<<player.x<<' '<<player.y<<' '<<player.z<<' '<<yaw<<' '<<pitch<<' '<<cameraDistance<<' '<<firstPerson<<' '<<blocks.size()<<'\\n';
+ for(const auto&b:blocks)out<<b.x<<' '<<b.y<<' '<<b.z<<' '<<b.material<<'\\n';
+ return out.str();
+}
+bool load_android_world(const std::string&data) noexcept {
+ try{
+  std::istringstream in(data);std::string magic;float px,py,pz,loadedYaw,loadedPitch,loadedZoom;bool loadedFirst=false;std::size_t count=0;
+  if(!(in>>magic>>px>>py>>pz>>loadedYaw>>loadedPitch>>loadedZoom>>loadedFirst>>count)||magic!="GLW1"||count>1500)return false;
+  if(!std::isfinite(px)||!std::isfinite(py)||!std::isfinite(pz)||!std::isfinite(loadedYaw)||!std::isfinite(loadedPitch)||!std::isfinite(loadedZoom))return false;
+  std::vector<Block> restored;restored.reserve(count);
+  for(std::size_t i=0;i<count;++i){Block b{};if(!(in>>b.x>>b.y>>b.z>>b.material))return false;if(std::abs(b.x)>100000||std::abs(b.z)>100000||b.y<1||b.y>15||b.material<0||b.material>4)return false;restored.push_back(b);}
+  std::string extra;if(in>>extra)return false;
+  blocks=std::move(restored);player={px,py,pz};yaw=loadedYaw;pitch=std::clamp(loadedPitch,-.85F,.65F);cameraDistance=std::clamp(loadedZoom,2.8F,12.0F);firstPerson=loadedFirst;return true;
+ }catch(...){return false;}
 }
 void render_android_frame() noexcept {
  const float daylight=.5F+.5F*std::sin(dayPhase*2.0F*pi);
