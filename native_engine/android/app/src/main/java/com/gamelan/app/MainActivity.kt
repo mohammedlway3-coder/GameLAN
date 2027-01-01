@@ -102,8 +102,23 @@ class MainActivity : Activity() {
         } }
         root.addView(mode, FrameLayout.LayoutParams(118, 46, Gravity.TOP or Gravity.START).apply { setMargins(12, 14, 0, 0) })
 
-        val build = button("＋ BLOCK").apply { setOnClickListener { renderer.placeBlock() } }
-        root.addView(build, FrameLayout.LayoutParams(112, 52, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, 18, 28) })
+        val build = button("＋ PLACE").apply { setOnClickListener { renderer.placeBlock() } }
+        root.addView(build, FrameLayout.LayoutParams(112, 50, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, 16, 82) })
+        val remove = button("− REMOVE").apply { textSize = 11f; background = rounded(Color.rgb(154, 65, 65), 12); setOnClickListener { renderer.removeBlock() } }
+        root.addView(remove, FrameLayout.LayoutParams(104, 44, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, 16, 28) })
+        val jump = button("↑ JUMP").apply { textSize = 12f; background = rounded(Color.rgb(45, 135, 100), 12); setOnClickListener { renderer.jump() } }
+        root.addView(jump, FrameLayout.LayoutParams(92, 46, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, 138, 30) })
+        val palette = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = rounded(Color.argb(190, 12, 22, 38), 16); setPadding(5, 5, 5, 5) }
+        val materials = listOf("BLUE", "RED", "GOLD", "GREEN", "PURPLE")
+        val materialColors = listOf(Color.rgb(55,145,220), Color.rgb(220,75,60), Color.rgb(220,160,45), Color.rgb(55,170,105), Color.rgb(145,90,205))
+        materials.forEachIndexed { index, name ->
+            palette.addView(Button(this).apply {
+                text = name; textSize = 9f; isAllCaps = false; setTextColor(Color.WHITE); background = rounded(materialColors[index], 9)
+                setOnClickListener { renderer.setMaterial(index); materials.indices.forEach { i -> palette.getChildAt(i).alpha = if (i == index) 1f else .62f } }
+                alpha = if (index == 0) 1f else .62f
+            }, LinearLayout.LayoutParams(0, 38, 1f).apply { setMargins(2, 0, 2, 0) })
+        }
+        root.addView(palette, FrameLayout.LayoutParams(250, 48, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { setMargins(0, 0, 0, 26) })
 
         val back = button("HOME").apply { textSize = 11f; setOnClickListener { surface?.onPause(); surface = null; showHome() } }
         root.addView(back, FrameLayout.LayoutParams(78, 42, Gravity.TOP or Gravity.START).apply { setMargins(12, 68, 0, 0) })
