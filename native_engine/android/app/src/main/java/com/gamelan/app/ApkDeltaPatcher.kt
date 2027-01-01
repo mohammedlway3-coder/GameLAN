@@ -3,14 +3,14 @@ import java.io.*
 import java.security.MessageDigest
 import java.util.zip.GZIPInputStream
 internal object ApkDeltaPatcher {
- private val MAGIC="GMLDLT2".toByteArray(Charsets.US_ASCII)
+ private val MAGIC="GAMEDLT2".toByteArray(Charsets.US_ASCII)
  private const val MAX=1500000000L
  fun apply(baseApk:File,patch:File,output:File){
-  require(baseApk.isFile&&baseApk.length() in 1..MAX&&patch.isFile&&patch.length()>7)
+  require(baseApk.isFile&&baseApk.length() in 1..MAX&&patch.isFile&&patch.length()>8)
   val stage=File(output.parentFile,output.name+".partial");stage.delete()
   try{
-   DataInputStream(BufferedInputStream(FileInputStream(patch))).use{h->val m=ByteArray(7);h.readFully(m);if(!m.contentEquals(MAGIC))throw SecurityException("Unsupported GameLAN delta")}
-   FileInputStream(patch).use{raw->check(raw.skip(7)==7L);DataInputStream(BufferedInputStream(GZIPInputStream(raw))).use{input->
+   DataInputStream(BufferedInputStream(FileInputStream(patch))).use{h->val m=ByteArray(8);h.readFully(m);if(!m.contentEquals(MAGIC))throw SecurityException("Unsupported GameLAN delta")}
+   FileInputStream(patch).use{raw->check(raw.skip(8)==8L);DataInputStream(BufferedInputStream(GZIPInputStream(raw))).use{input->
     val baseLen=input.readLong();val targetLen=input.readLong();val baseHash=ByteArray(32).also{input.readFully(it)};val targetHash=ByteArray(32).also{input.readFully(it)};val count=input.readInt()
     require(baseLen==baseApk.length()&&MessageDigest.isEqual(baseHash,hash(baseApk))){"Delta belongs to another installed build"}
     require(targetLen in 1..MAX&&count in 1..2000000)

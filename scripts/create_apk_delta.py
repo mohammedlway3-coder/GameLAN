@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Create and verify exact-byte GameLAN APK deltas.
 
-GMLDLT2 stores base/target sizes and SHA-256 digests inside the compressed
-stream. GMLDLT1 remains readable by the Android patcher and can be emitted
+GAMEDLT2 stores base/target sizes and SHA-256 digests inside the compressed
+stream. GAMEDLT1 remains readable by the Android patcher and can be emitted
 with --legacy-v1 for compatibility testing.
 """
 import argparse
@@ -13,8 +13,8 @@ import os
 import struct
 import tempfile
 
-MAGIC_V1 = b"GMLDLT1"
-MAGIC_V2 = b"GMLDLT2"
+MAGIC_V1 = b"GAMEDLT1"
+MAGIC_V2 = b"GAMEDLT2"
 BLOCK = 4096
 ANCHOR_LEN = 32
 BASE_STRIDE = 512
