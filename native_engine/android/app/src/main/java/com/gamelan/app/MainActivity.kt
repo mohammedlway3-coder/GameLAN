@@ -1,52 +1,200 @@
 package com.gamelan.app
+
 import android.app.Activity
 import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.ConfigurationInfo
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.opengl.GLSurfaceView
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
+import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.PopupWindow
 import android.widget.TextView
-class MainActivity:Activity(){
- private var surface:GameSurfaceView?=null
- private lateinit var root:FrameLayout
- private lateinit var status:TextView
- private lateinit var updater:GameLanUpdater
- override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
-  window.statusBarColor=Color.rgb(7,12,20);window.navigationBarColor=Color.rgb(7,12,20)
-  root=FrameLayout(this).apply{setBackgroundColor(Color.rgb(7,12,20))}
-  status=TextView(this).apply{text="BLOCKWORKS\nTap a tile to place a block • Hold to remove\nTap here to check for updates";textSize=15f;gravity=Gravity.CENTER;setTextColor(Color.rgb(235,245,255));setPadding(18,22,18,22);setBackgroundColor(Color.argb(210,10,18,30));isClickable=true;setOnClickListener{updater.check()}}
-  updater=GameLanUpdater(this){message->status.text="BLOCKWORKS\n$message\nTap here to check again"}
-  root.addView(status,FrameLayout.LayoutParams(-1,-2,Gravity.TOP));setContentView(root);startGame()
- }
- private fun startGame(){
-  if(!supportsGles3()){showError("This device does not report OpenGL ES 3.0 support.");return}
-  try{System.loadLibrary("gamelan_android_jni")}catch(e:Throwable){showError("Native engine could not load: ${e.message?:e.javaClass.simpleName}");return}
-  try{
-   val renderer=GameRenderer{message->runOnUiThread{showError(message)}}
-   val view=GameSurfaceView(this,renderer).apply{setEGLContextClientVersion(3);setEGLConfigChooser(8,8,8,8,16,0);setPreserveEGLContextOnPause(true);setRenderer(renderer);renderMode=GLSurfaceView.RENDERMODE_CONTINUOUSLY}
-   surface=view;root.addView(view,0,FrameLayout.LayoutParams(-1,-1))
-  }catch(e:Throwable){showError("Game surface could not start: ${e.message?:e.javaClass.simpleName}")}
- }
- private fun supportsGles3():Boolean{val m=getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager?:return false;val i:ConfigurationInfo=m.deviceConfigurationInfo?:return false;return i.reqGlEsVersion>=0x00030000}
- private fun showError(message:String){surface?.let{root.removeView(it)};surface=null;status.text="BLOCKWORKS\n\nENGINE STARTUP ERROR\n\n$message";status.gravity=Gravity.CENTER;root.removeAllViews();root.addView(status,FrameLayout.LayoutParams(-1,-1))}
- override fun onResume(){super.onResume();surface?.onResume()}
- override fun onPause(){surface?.onPause();super.onPause()}
- override fun onDestroy(){surface=null;super.onDestroy()}
+import kotlin.math.abs
+
+class MainActivity : Activity() {
+    private lateinit var root: FrameLayout
+    private lateinit var updater: GameLanUpdater
+    private lateinit var updateLabel: TextView
+    private var surface: GameSurfaceView? = null
+    private var joystick: VirtualJoystick? = null
+    private var inGame = false
+    private var firstPerson = false
+    private var statusMessage = "You're all caught up."
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.rgb(8, 13, 24)
+        window.navigationBarColor = Color.rgb(8, 13, 24)
+        root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(8, 13, 24)) }
+        setContentView(root)
+        updater = GameLanUpdater(this) { message -> runOnUiThread { statusMessage = message; updateLabel.text = message } }
+        showHome()
+    }
+
+    private fun showHome() {
+        inGame = false
+        root.removeAllViews()
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(28, 32, 28, 32)
+        }
+        val eyebrow = label("GAMELAN PRESENTS", 13, Color.rgb(90, 205, 255))
+        eyebrow.letterSpacing = .18f
+        val title = label("BLOCKWORKS", 38, Color.WHITE).apply { typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER }
+        val meme = label("I came. I saw.\nI placed one block.\nNow it's a civilisation.", 20, Color.rgb(225, 237, 255)).apply {
+            gravity = Gravity.CENTER; setPadding(12, 24, 12, 28)
+        }
+        val play = button("▶   ENTER THE WORLD").apply { setOnClickListener { startWorld() } }
+        panel.addView(eyebrow)
+        panel.addView(title)
+        panel.addView(meme)
+        panel.addView(play, LinearLayout.LayoutParams(-1, 58))
+        val hint = label("A tiny block can become a very large problem.", 12, Color.rgb(126, 146, 174)).apply {
+            gravity = Gravity.CENTER; setPadding(8, 22, 8, 0)
+        }
+        panel.addView(hint)
+        root.addView(panel, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        val dots = button("⋮").apply { textSize = 28f; setOnClickListener { showSettings(it) } }
+        root.addView(dots, FrameLayout.LayoutParams(58, 58, Gravity.TOP or Gravity.END).apply { setMargins(0, 18, 16, 0) })
+        val footer = label("NATIVE WORLD BUILDING • EARLY ACCESS", 10, Color.rgb(103, 122, 149)).apply { gravity = Gravity.CENTER }
+        root.addView(footer, FrameLayout.LayoutParams(-1, 30, Gravity.BOTTOM))
+    }
+
+    private fun startWorld() {
+        if (!supportsGles3()) { showMessage("This device does not report OpenGL ES 3.0 support."); return }
+        try { System.loadLibrary("gamelan_android_jni") }
+        catch (e: Throwable) { showMessage("Native engine could not load: ${e.message ?: e.javaClass.simpleName}"); return }
+        inGame = true
+        root.removeAllViews()
+        val renderer = GameRenderer { message -> runOnUiThread { showMessage(message) } }
+        val view = GameSurfaceView(this, renderer).apply {
+            setEGLContextClientVersion(3)
+            setEGLConfigChooser(8, 8, 8, 8, 16, 0)
+            setPreserveEGLContextOnPause(true)
+            setRenderer(renderer)
+            renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+        }
+        surface = view
+        root.addView(view, FrameLayout.LayoutParams(-1, -1))
+        val stick = VirtualJoystick(this) { x, y -> renderer.setMovement(x, y) }
+        joystick = stick
+        root.addView(stick, FrameLayout.LayoutParams(154, 154, Gravity.BOTTOM or Gravity.START).apply { setMargins(18, 0, 0, 24) })
+
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END; setPadding(8, 12, 12, 8) }
+        top.addView(button("⋮").apply { setOnClickListener { showSettings(it) } }, LinearLayout.LayoutParams(52, 48))
+        root.addView(top, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+
+        val mode = button("3RD PERSON").apply { textSize = 11f; setOnClickListener {
+            firstPerson = !firstPerson
+            renderer.setCameraMode(firstPerson)
+            text = if (firstPerson) "1ST PERSON" else "3RD PERSON"
+        } }
+        root.addView(mode, FrameLayout.LayoutParams(118, 46, Gravity.TOP or Gravity.START).apply { setMargins(12, 14, 0, 0) })
+
+        val build = button("＋ BLOCK").apply { setOnClickListener { renderer.placeBlock() } }
+        root.addView(build, FrameLayout.LayoutParams(112, 52, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, 18, 28) })
+
+        val back = button("HOME").apply { textSize = 11f; setOnClickListener { surface?.onPause(); surface = null; showHome() } }
+        root.addView(back, FrameLayout.LayoutParams(78, 42, Gravity.TOP or Gravity.START).apply { setMargins(12, 68, 0, 0) })
+    }
+
+    private fun showSettings(anchor: View) {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(16, 14, 16, 14)
+            background = rounded(Color.rgb(20, 31, 49), 18)
+        }
+        content.addView(label("QUICK SETTINGS", 14, Color.WHITE).apply { typeface = Typeface.DEFAULT_BOLD; setPadding(4, 4, 4, 12) })
+        content.addView(button("Check for updates").apply { setOnClickListener { updater.check(); updateLabel.text = "Checking for updates…"; } })
+        content.addView(updateLabel.also { it.text = statusMessage; it.textSize = 11f; it.setPadding(8, 8, 8, 8) })
+        content.addView(button(if (firstPerson) "Switch to third person" else "Switch to first person").apply {
+            setOnClickListener { firstPerson = !firstPerson; surface?.rendererBridge?.setCameraMode(firstPerson); dismissPopup(); if (inGame) startWorld() }
+        })
+        content.addView(button("Back to home").apply { setOnClickListener { dismissPopup(); surface?.onPause(); surface = null; showHome() } })
+        val popup = PopupWindow(content, dp(250), -2, true).apply { isOutsideTouchable = true; elevation = dp(14).toFloat() }
+        activePopup = popup
+        popup.setBackgroundDrawable(rounded(Color.TRANSPARENT, 18))
+        popup.showAtLocation(root, Gravity.TOP or Gravity.END, dp(12), dp(72))
+    }
+    private var activePopup: PopupWindow? = null
+    private fun dismissPopup() { activePopup?.dismiss(); activePopup = null }
+
+    private fun supportsGles3(): Boolean {
+        val manager = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return false
+        val info: ConfigurationInfo = manager.deviceConfigurationInfo ?: return false
+        return info.reqGlEsVersion >= 0x00030000
+    }
+    private fun showMessage(message: String) {
+        root.removeAllViews()
+        root.addView(label("BLOCKWORKS\n\n$message", 16, Color.WHITE).apply { gravity = Gravity.CENTER; setPadding(24, 24, 24, 24) },
+            FrameLayout.LayoutParams(-1, -1))
+        root.addView(button("BACK TO HOME").apply { setOnClickListener { showHome() } },
+            FrameLayout.LayoutParams(-1, 56, Gravity.BOTTOM).apply { setMargins(24, 0, 24, 24) })
+    }
+    private fun label(text: String, size: Int, color: Int) = TextView(this).apply { this.text = text; textSize = size.toFloat(); setTextColor(color) }
+    private fun button(text: String) = Button(this).apply {
+        this.text = text; isAllCaps = false; textSize = 14f; setTextColor(Color.WHITE)
+        background = rounded(Color.rgb(30, 103, 160), 14)
+    }
+    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    override fun onResume() { super.onResume(); surface?.onResume() }
+    override fun onPause() { surface?.onPause(); super.onPause() }
+    override fun onDestroy() { dismissPopup(); surface = null; super.onDestroy() }
 }
-private class GameSurfaceView(context:Context,private val rendererBridge:GameRenderer):GLSurfaceView(context){
- private var startX=0f;private var startY=0f;private var startTime=0L
- override fun onTouchEvent(e:MotionEvent):Boolean{
-  when(e.actionMasked){
-   MotionEvent.ACTION_DOWN->{startX=e.x;startY=e.y;startTime=e.eventTime;return true}
-   MotionEvent.ACTION_UP->{val dx=e.x-startX;val dy=e.y-startY;if(dx*dx+dy*dy>900f)return true
-    val remove=e.eventTime-startTime>=500L;val nx=(e.x/width.coerceAtLeast(1)).coerceIn(0f,.999f);val ny=(e.y/height.coerceAtLeast(1)).coerceIn(0f,.999f)
-    queueEvent{rendererBridge.handleTap(nx,ny,remove)};performClick();return true}
-   MotionEvent.ACTION_CANCEL->return true
-  };return true
- }
- override fun performClick():Boolean{super.performClick();return true}
+
+private class GameSurfaceView(context: Context, val rendererBridge: GameRenderer) : GLSurfaceView(context) {
+    private var lastX = 0f
+    private var lastY = 0f
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { lastX = event.x; lastY = event.y; return true }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = event.x - lastX; val dy = event.y - lastY
+                lastX = event.x; lastY = event.y
+                if (event.x > width * .38f) rendererBridge.look(dx / width.coerceAtLeast(1), dy / height.coerceAtLeast(1))
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { performClick(); return true }
+        }
+        return true
+    }
+    override fun performClick(): Boolean { super.performClick(); return true }
+}
+
+private class VirtualJoystick(context: Context, private val changed: (Float, Float) -> Unit) : View(context) {
+    private var xValue = 0f
+    private var yValue = 0f
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        super.onDraw(canvas)
+        val cx = width / 2f; val cy = height / 2f; val r = width.coerceAtMost(height) * .43f
+        paint.color = Color.argb(100, 12, 22, 38); canvas.drawCircle(cx, cy, r, paint)
+        paint.color = Color.argb(180, 120, 190, 235); paint.style = android.graphics.Paint.Style.STROKE; paint.strokeWidth = 3f
+        canvas.drawCircle(cx, cy, r, paint); paint.style = android.graphics.Paint.Style.FILL
+        paint.color = Color.argb(210, 45, 145, 220)
+        canvas.drawCircle(cx + xValue * r * .62f, cy + yValue * r * .62f, r * .34f, paint)
+    }
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val r = width.coerceAtMost(height) * .43f
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                xValue = ((event.x - width / 2f) / r).coerceIn(-1f, 1f)
+                yValue = ((event.y - height / 2f) / r).coerceIn(-1f, 1f)
+                if (xValue * xValue + yValue * yValue > 1f) { val n = kotlin.math.sqrt(xValue*xValue+yValue*yValue); xValue /= n; yValue /= n }
+                changed(xValue, yValue); invalidate(); return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { xValue = 0f; yValue = 0f; changed(0f, 0f); invalidate(); return true }
+        }
+        return true
+    }
 }
