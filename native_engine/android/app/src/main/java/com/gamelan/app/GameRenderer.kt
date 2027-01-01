@@ -11,32 +11,90 @@ class GameRenderer(private val onFailure: (String) -> Unit) : GLSurfaceView.Rend
     @Volatile private var lookX = 0f
     @Volatile private var lookY = 0f
     @Volatile private var cameraFirst = false
+    @Volatile private var cameraDistance = 5.5f
+    @Volatile private var selectedMaterial = 0
+    @Volatile private var pendingTap = 0
+    @Volatile private var pendingJump = false
     private var appliedCameraFirst = false
+    private var appliedZoom = cameraDistance
+    private var appliedMaterial = selectedMaterial
+    private var lastFrameNanos = 0L
+
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        try { if (!nativeOnSurfaceCreated()) { failed = true; onFailure("The world renderer could not initialize its OpenGL pipeline.") } }
-        catch (e: Throwable) { report("Native renderer initialization failed", e) }
+        lastFrameNanos = 0L
+        try {
+            if (!nativeOnSurfaceCreated()) {
+                failed = true
+                onFailure("The world renderer could not initialize its OpenGL pipeline.")
+            }
+        } catch (e: Throwable) { report("Native renderer initialization failed", e) }
     }
+
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         if (!failed && width > 0 && height > 0) invoke("Native surface resize failed") { nativeOnSurfaceChanged(width, height) }
     }
+
     override fun onDrawFrame(gl: GL10?) {
-        if (!failed) invoke("Native world update failed") {
-            nativeOnInput(moveX, moveY, lookX, lookY)
-            lookX = 0f; lookY = 0f
-            if (appliedCameraFirst != cameraFirst) { nativeSetCameraMode(cameraFirst); appliedCameraFirst = cameraFirst }
+        if (failed) return
+        invoke("Native world update failed") {
+            val now = System.nanoTime()
+            val dt = if (lastFrameNanos == 0L) 1f / 60f else ((now - lastFrameNanos) / 1_000_000_000f).coerceIn(0f, .05f)
+            lastFrameNanos = now
+            nativeOnInput(moveX, moveY, lookX, lookY, dt)
+            lookX = 0f
+            lookY = 0f
+            if (appliedCameraFirst != cameraFirst) {
+                nativeSetCameraMode(cameraFirst)
+                appliedCameraFirst = cameraFirst
+            }
+            if (kotlin.math.abs(appliedZoom - cameraDistance) > .02f) {
+                nativeSetCameraZoom(cameraDistance)
+                appliedZoom = cameraDistance
+            }
+            if (appliedMaterial != selectedMaterial) {
+                nativeSetBlockMaterial(selectedMaterial)
+                appliedMaterial = selectedMaterial
+            }
+            when (pendingTap) {
+                1 -> nativeOnTap(false)
+                2 -> nativeOnTap(true)
+            }
+            pendingTap = 0
+            if (pendingJump) {
+                nativeJump()
+                pendingJump = false
+            }
             nativeOnDrawFrame()
         }
     }
+
     fun setMovement(x: Float, y: Float) { moveX = x; moveY = y }
-    fun look(dx: Float, dy: Float) { lookX = (lookX + dx * 7f).coerceIn(-1.2f, 1.2f); lookY = (lookY + dy * 5f).coerceIn(-.8f, .8f) }
+    fun look(dx: Float, dy: Float) {
+        lookX = (lookX + dx * 7f).coerceIn(-1.2f, 1.2f)
+        lookY = (lookY + dy * 5f).coerceIn(-.8f, .8f)
+    }
     fun setCameraMode(first: Boolean) { cameraFirst = first }
-    fun placeBlock() { if (!failed) invoke("Block placement failed") { nativeOnTap(false) } }
-    private inline fun invoke(label: String, action: () -> Unit) { if (!failed) try { action() } catch (e: Throwable) { report(label, e) } }
-    private fun report(label: String, e: Throwable) { failed = true; onFailure("$label.\n\n${e.javaClass.simpleName}: ${e.message ?: "No further details"}") }
+    fun setCameraZoom(distance: Float) { cameraDistance = distance.coerceIn(2.8f, 12f) }
+    fun setMaterial(material: Int) { selectedMaterial = material.coerceIn(0, 4) }
+    fun placeBlock() { pendingTap = 1 }
+    fun removeBlock() { pendingTap = 2 }
+    fun jump() { pendingJump = true }
+
+    private inline fun invoke(label: String, action: () -> Unit) {
+        if (!failed) try { action() } catch (e: Throwable) { report(label, e) }
+    }
+    private fun report(label: String, e: Throwable) {
+        failed = true
+        onFailure("$label.\\n\\n${e.javaClass.simpleName}: ${e.message ?: "No further details"}")
+    }
+
     private external fun nativeOnSurfaceCreated(): Boolean
     private external fun nativeOnSurfaceChanged(width: Int, height: Int)
-    private external fun nativeOnInput(moveX: Float, moveY: Float, lookX: Float, lookY: Float)
+    private external fun nativeOnInput(moveX: Float, moveY: Float, lookX: Float, lookY: Float, deltaSeconds: Float)
     private external fun nativeSetCameraMode(firstPerson: Boolean)
+    private external fun nativeSetCameraZoom(distance: Float)
+    private external fun nativeSetBlockMaterial(material: Int)
+    private external fun nativeJump()
     private external fun nativeOnTap(remove: Boolean)
     private external fun nativeOnDrawFrame()
 }
