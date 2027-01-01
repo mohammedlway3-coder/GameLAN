@@ -145,7 +145,7 @@ void buildStaticWorld(){
 bool initialize_android_renderer() noexcept {blocks.clear();player={0,terrain(0,0),0};yaw=0;pitch=-.10F;cameraDistance=5.5F;smoothedCameraDistance=5.5F;horizontalVelocity={0,0,0};cameraPosition={0,3,6};verticalVelocity=0;grounded=true;selectedMaterial=0;simulationClock.reset();firstPerson=false;if(!init())return false;buildStaticWorld();return true;}
 void resize_android_renderer(int w,int h) noexcept {width=std::max(1,w);height=std::max(1,h);glViewport(0,0,width,height);}
 void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds) noexcept {
- yaw-=lx*.65F;pitch=std::clamp(pitch-ly*.45F,-.72F,.62F);
+ yaw+=lx*.65F;pitch=std::clamp(pitch-ly*.62F,-1.05F,.78F);
  dayPhase=std::fmod(dayPhase+std::max(0.0F,deltaSeconds)*.012F,1.0F);
  const FrameStep frame=simulationClock.advance(double(deltaSeconds));
  constexpr float fixedDt=1.0F/60.0F;
@@ -195,7 +195,7 @@ bool load_android_world(const std::string&data) noexcept {
   std::vector<Block> restored;restored.reserve(count);
   for(std::size_t i=0;i<count;++i){Block b{};if(!(in>>b.x>>b.y>>b.z>>b.material))return false;if(std::abs(b.x)>100000||std::abs(b.z)>100000||b.y<1||b.y>15||b.material<0||b.material>4)return false;restored.push_back(b);}
   std::string extra;if(in>>extra)return false;
-  blocks=std::move(restored);player={px,py,pz};yaw=loadedYaw;pitch=std::clamp(loadedPitch,-.85F,.65F);cameraDistance=std::clamp(loadedZoom,1.25F,18.0F);smoothedCameraDistance=cameraDistance;firstPerson=loadedFirst;horizontalVelocity={0,0,0};return true;
+  blocks=std::move(restored);player={px,py,pz};yaw=loadedYaw;pitch=std::clamp(loadedPitch,-1.05F,.78F);cameraDistance=std::clamp(loadedZoom,1.25F,18.0F);smoothedCameraDistance=cameraDistance;firstPerson=loadedFirst;horizontalVelocity={0,0,0};return true;
  }catch(...){return false;}
 }
 void render_android_frame() noexcept {
@@ -204,7 +204,7 @@ void render_android_frame() noexcept {
  V3 forward{std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch)};
  smoothedCameraDistance += (cameraDistance-smoothedCameraDistance)*.16F;
  V3 target=add(player,{0,1.18F,0});
- V3 desiredEye=firstPerson?add(player,{0,1.62F,0}):add(target,{-forward.x*smoothedCameraDistance,1.05F+smoothedCameraDistance*.10F,-forward.z*smoothedCameraDistance});
+ V3 desiredEye=firstPerson?add(player,{0,1.62F,0}):add(target,{-forward.x*smoothedCameraDistance,-forward.y*smoothedCameraDistance+1.05F,-forward.z*smoothedCameraDistance});
  bool cameraBlocked=false;
  if(!firstPerson){
   V3 boom=sub(desiredEye,target);
