@@ -11,7 +11,8 @@ namespace {
 struct V3 { float x, y, z; };
 struct Vertex { float x, y, z, r, g, b; };
 struct Block { int x, y, z; };
-GLuint program = 0, buffer = 0;
+GLuint program = 0, buffer = 0, terrainBuffer = 0, landmarkBuffer = 0;
+GLsizei terrainVertexCount = 0, landmarkVertexCount = 0;
 GLint mvpLoc = -1;
 int width = 1, height = 1;
 std::vector<Block> blocks;
@@ -46,7 +47,7 @@ bool init(){
  GLuint v=shader(GL_VERTEX_SHADER,vs),f=shader(GL_FRAGMENT_SHADER,fs);if(!v||!f)return false;
  program=glCreateProgram();glAttachShader(program,v);glAttachShader(program,f);glBindAttribLocation(program,0,"aPosition");glBindAttribLocation(program,1,"aColor");glLinkProgram(program);glDeleteShader(v);glDeleteShader(f);
  GLint ok=0;glGetProgramiv(program,GL_LINK_STATUS,&ok);if(!ok){glDeleteProgram(program);program=0;return false;}
- mvpLoc=glGetUniformLocation(program,"uMvp");glGenBuffers(1,&buffer);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);return buffer!=0;
+ mvpLoc=glGetUniformLocation(program,"uMvp");buffer=0;terrainBuffer=0;landmarkBuffer=0;glGenBuffers(1,&buffer);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);return buffer!=0;
 }
 void quad(std::vector<Vertex>&o,V3 a,V3 b,V3 c,V3 d,float r,float g,float bl){
  Vertex v[]={{a.x,a.y,a.z,r,g,bl},{b.x,b.y,b.z,r,g,bl},{c.x,c.y,c.z,r,g,bl},{a.x,a.y,a.z,r,g,bl},{c.x,c.y,c.z,r,g,bl},{d.x,d.y,d.z,r,g,bl}};
@@ -59,13 +60,26 @@ void cube(std::vector<Vertex>&o,float x,float y,float z,float h,float r,float g,
  quad(o,a,bb,d,c,r*.72F,g*.72F,b*.72F);quad(o,f,e,gg,hh,r*.62F,g*.62F,b*.62F);
  quad(o,c,d,hh,gg,r,g,b);quad(o,a,e,f,bb,r*.42F,g*.42F,b*.42F);
 }
-void draw(const std::vector<Vertex>&v,const std::array<float,16>&m){
- if(v.empty())return;glUseProgram(program);glUniformMatrix4fv(mvpLoc,1,GL_FALSE,m.data());glBindBuffer(GL_ARRAY_BUFFER,buffer);
- glBufferData(GL_ARRAY_BUFFER,GLsizeiptr(v.size()*sizeof(Vertex)),v.data(),GL_DYNAMIC_DRAW);
+void bindAndDraw(GLuint handle,GLsizei count,const std::array<float,16>&m){
+ if(!handle||count<=0)return;
+ glUseProgram(program);glUniformMatrix4fv(mvpLoc,1,GL_FALSE,m.data());glBindBuffer(GL_ARRAY_BUFFER,handle);
  glEnableVertexAttribArray(0);glEnableVertexAttribArray(1);
  glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(Vertex),nullptr);
  glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,sizeof(Vertex),reinterpret_cast<void*>(sizeof(float)*3));
- glDrawArrays(GL_TRIANGLES,0,GLsizei(v.size()));glDisableVertexAttribArray(0);glDisableVertexAttribArray(1);
+ glDrawArrays(GL_TRIANGLES,0,count);glDisableVertexAttribArray(0);glDisableVertexAttribArray(1);
+}
+void uploadStatic(GLuint&handle,const std::vector<Vertex>&vertices,GLsizei&count){
+ if(vertices.empty())return;
+ if(!handle)glGenBuffers(1,&handle);
+ glBindBuffer(GL_ARRAY_BUFFER,handle);
+ glBufferData(GL_ARRAY_BUFFER,GLsizeiptr(vertices.size()*sizeof(Vertex)),vertices.data(),GL_STATIC_DRAW);
+ count=GLsizei(vertices.size());
+}
+void drawDynamic(const std::vector<Vertex>&vertices,const std::array<float,16>&m){
+ if(vertices.empty())return;
+ glBindBuffer(GL_ARRAY_BUFFER,buffer);
+ glBufferData(GL_ARRAY_BUFFER,GLsizeiptr(vertices.size()*sizeof(Vertex)),vertices.data(),GL_STREAM_DRAW);
+ bindAndDraw(buffer,GLsizei(vertices.size()),m);
 }
 float terrain(float x,float z){return .16F*std::sin(x*.16F)*std::cos(z*.13F)+.08F*std::sin((x+z)*.23F);}
 void buildStaticWorld(){
@@ -84,6 +98,8 @@ void buildStaticWorld(){
   cube(landmarkMesh,float(x),h+1.55F,float(z),.78F,.12F,.39F,.22F);
  }
 }
+ uploadStatic(terrainBuffer,terrainMesh,terrainVertexCount);
+ uploadStatic(landmarkBuffer,landmarkMesh,landmarkVertexCount);
 }
 bool initialize_android_renderer() noexcept {blocks.clear();player={0,terrain(0,0),0};yaw=0;pitch=-.10F;firstPerson=false;if(!init())return false;buildStaticWorld();return true;}
 void resize_android_renderer(int w,int h) noexcept {width=std::max(1,w);height=std::max(1,h);glViewport(0,0,width,height);}
@@ -108,7 +124,7 @@ void render_android_frame() noexcept {
  V3 eye=firstPerson?add(player,{0,1.55F,0}):add(player,{-forward.x*5.5F,3.3F,-forward.z*5.5F});
  V3 target=firstPerson?add(eye,scale(forward,8.0F)):add(player,{0,1.0F,0});
  auto m=mul(perspective(float(width)/float(height)),lookAt(eye,target,{0,1,0}));
- std::vector<Vertex>world;world.reserve(90000);
+ std::vector<Vertex>world;world.reserve(36U*(blocks.size()+4U));
  // Static terrain and landmark meshes are generated once at renderer startup.
  // Player body is visible in third person; first person places the camera at eye height.
  if(!firstPerson){
@@ -117,8 +133,13 @@ void render_android_frame() noexcept {
   cube(world,player.x-.22F,player.y+.48F,player.z,.13F,.20F,.25F,.36F);
   cube(world,player.x+.22F,player.y+.48F,player.z,.13F,.20F,.25F,.36F);
  }
- draw(terrainMesh,m);draw(landmarkMesh,m);
- for(const auto&b:blocks)cube(world,float(b.x),terrain(float(b.x),float(b.z))+.46F+float(b.y-1)*.92F,float(b.z),.45F,.22F,.58F,.91F);
- draw(world,m);
+ bindAndDraw(terrainBuffer,terrainVertexCount,m);
+ bindAndDraw(landmarkBuffer,landmarkVertexCount,m);
+ for(const auto&b:blocks){
+  const float dx=float(b.x)-player.x,dz=float(b.z)-player.z;
+  if(dx*dx+dz*dz>6400.0F)continue;
+  cube(world,float(b.x),terrain(float(b.x),float(b.z))+.46F+float(b.y-1)*.92F,float(b.z),.45F,.22F,.58F,.91F);
+ }
+ drawDynamic(world,m);
 }
 }
