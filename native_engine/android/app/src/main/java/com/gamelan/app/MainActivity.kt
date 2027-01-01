@@ -76,7 +76,12 @@ class MainActivity : Activity() {
         catch (e: Throwable) { showMessage("Native engine could not load: ${e.message ?: e.javaClass.simpleName}"); return }
         inGame = true
         root.removeAllViews()
-        val renderer = GameRenderer { message -> runOnUiThread { showMessage(message) } }
+        val worldPrefs = getSharedPreferences("blockworks_world", Context.MODE_PRIVATE)
+        val renderer = GameRenderer(
+            onFailure = { message -> runOnUiThread { showMessage(message) } },
+            onSave = { snapshot -> worldPrefs.edit().putString("snapshot", snapshot).apply() },
+            savedWorld = worldPrefs.getString("snapshot", "") ?: ""
+        )
         val view = GameSurfaceView(this, renderer).apply {
             setEGLContextClientVersion(3)
             setEGLConfigChooser(8, 8, 8, 8, 16, 0)
