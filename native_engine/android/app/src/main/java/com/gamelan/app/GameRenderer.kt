@@ -11,6 +11,7 @@ class GameRenderer(private val onFailure: (String) -> Unit) : GLSurfaceView.Rend
     @Volatile private var lookX = 0f
     @Volatile private var lookY = 0f
     @Volatile private var cameraFirst = false
+    private var appliedCameraFirst = false
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         try { if (!nativeOnSurfaceCreated()) { failed = true; onFailure("The world renderer could not initialize its OpenGL pipeline.") } }
         catch (e: Throwable) { report("Native renderer initialization failed", e) }
@@ -22,13 +23,13 @@ class GameRenderer(private val onFailure: (String) -> Unit) : GLSurfaceView.Rend
         if (!failed) invoke("Native world update failed") {
             nativeOnInput(moveX, moveY, lookX, lookY)
             lookX = 0f; lookY = 0f
+            if (appliedCameraFirst != cameraFirst) { nativeSetCameraMode(cameraFirst); appliedCameraFirst = cameraFirst }
             nativeOnDrawFrame()
         }
     }
     fun setMovement(x: Float, y: Float) { moveX = x; moveY = y }
     fun look(dx: Float, dy: Float) { lookX = (lookX + dx * 7f).coerceIn(-1.2f, 1.2f); lookY = (lookY + dy * 5f).coerceIn(-.8f, .8f) }
-    fun setCameraMode(first: Boolean) { cameraFirst = first; if (!failed) queueNativeMode() }
-    private fun queueNativeMode() { try { nativeSetCameraMode(cameraFirst) } catch (_: Throwable) { } }
+    fun setCameraMode(first: Boolean) { cameraFirst = first }
     fun placeBlock() { if (!failed) invoke("Block placement failed") { nativeOnTap(false) } }
     private inline fun invoke(label: String, action: () -> Unit) { if (!failed) try { action() } catch (e: Throwable) { report(label, e) } }
     private fun report(label: String, e: Throwable) { failed = true; onFailure("$label.\n\n${e.javaClass.simpleName}: ${e.message ?: "No further details"}") }
