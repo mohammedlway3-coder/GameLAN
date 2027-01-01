@@ -30,6 +30,7 @@ float yaw = 0.0F, pitch = -0.10F, cameraDistance = 5.5F;
 float smoothedCameraDistance = 5.5F;
 float verticalVelocity = 0.0F;
 float characterWalkPhase = 0.0F;
+float playerFacing = 0.0F;
 bool grounded = true;
 int selectedMaterial = 0;
 EngineRuntime simulationClock{60.0, 0.25, 5};
@@ -73,6 +74,12 @@ void cube(std::vector<Vertex>&o,float x,float y,float z,float h,float r,float g,
  quad(o,bb,f,hh,d,r*.82F,g*.82F,b*.82F);quad(o,e,a,c,gg,r*.55F,g*.55F,b*.55F);
  quad(o,a,bb,d,c,r*.72F,g*.72F,b*.72F);quad(o,f,e,gg,hh,r*.62F,g*.62F,b*.62F);
  quad(o,c,d,hh,gg,r,g,b);quad(o,a,e,f,bb,r*.42F,g*.42F,b*.42F);
+}
+void orientedCube(std::vector<Vertex>&out,float x,float y,float z,float h,float r,float g,float b,float angle){
+ std::vector<Vertex>part;part.reserve(36);cube(part,x,y,z,h,r,g,b);
+ const float c=std::cos(angle),sn=std::sin(angle);
+ for(auto&v:part){const float dx=v.x-x,dz=v.z-z;v.x=x+dx*c+dz*sn;v.z=z-dx*sn+dz*c;}
+ out.insert(out.end(),part.begin(),part.end());
 }
 void bindAndDraw(GLuint handle,GLsizei count,const std::array<float,16>&m){
  if(!handle||count<=0)return;
@@ -156,15 +163,15 @@ void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds
   player.x+=horizontalVelocity.x*fixedDt;
   player.z+=horizontalVelocity.z*fixedDt;
   const float speed2=horizontalVelocity.x*horizontalVelocity.x+horizontalVelocity.z*horizontalVelocity.z;
-  if(speed2>.05F)characterWalkPhase+=std::sqrt(speed2)*fixedDt*2.2F;
+  if(speed2>.05F){characterWalkPhase+=std::sqrt(speed2)*fixedDt*2.2F;const float facing=std::atan2(horizontalVelocity.x,-horizontalVelocity.z);playerFacing+=std::remainder(facing-playerFacing,2.0F*pi)*std::min(1.0F,14.0F*fixedDt);}
   const float floor=terrain(player.x,player.z);
   verticalVelocity-=19.0F*fixedDt;
   player.y+=verticalVelocity*fixedDt;
   if(player.y<=floor){player.y=floor;verticalVelocity=0;grounded=true;}
  }
 }
-void set_android_camera_mode(bool first) noexcept {firstPerson=first;}
-void set_android_camera_zoom(float distance) noexcept {cameraDistance=std::clamp(distance,2.2F,16.0F);}
+void set_android_camera_mode(bool first) noexcept {firstPerson=first;cameraPosition=add(player,{0,3,6});}
+void set_android_camera_zoom(float distance) noexcept {cameraDistance=std::clamp(distance,1.25F,18.0F);}
 void jump_android_player() noexcept {if(grounded){verticalVelocity=7.2F;grounded=false;}}
 void set_android_block_material(int material) noexcept {selectedMaterial=std::clamp(material,0,4);}
 void tap_build_world(bool remove) noexcept {
@@ -188,7 +195,7 @@ bool load_android_world(const std::string&data) noexcept {
   std::vector<Block> restored;restored.reserve(count);
   for(std::size_t i=0;i<count;++i){Block b{};if(!(in>>b.x>>b.y>>b.z>>b.material))return false;if(std::abs(b.x)>100000||std::abs(b.z)>100000||b.y<1||b.y>15||b.material<0||b.material>4)return false;restored.push_back(b);}
   std::string extra;if(in>>extra)return false;
-  blocks=std::move(restored);player={px,py,pz};yaw=loadedYaw;pitch=std::clamp(loadedPitch,-.85F,.65F);cameraDistance=std::clamp(loadedZoom,2.2F,16.0F);smoothedCameraDistance=cameraDistance;firstPerson=loadedFirst;horizontalVelocity={0,0,0};return true;
+  blocks=std::move(restored);player={px,py,pz};yaw=loadedYaw;pitch=std::clamp(loadedPitch,-.85F,.65F);cameraDistance=std::clamp(loadedZoom,1.25F,18.0F);smoothedCameraDistance=cameraDistance;firstPerson=loadedFirst;horizontalVelocity={0,0,0};return true;
  }catch(...){return false;}
 }
 void render_android_frame() noexcept {
@@ -198,6 +205,21 @@ void render_android_frame() noexcept {
  smoothedCameraDistance += (cameraDistance-smoothedCameraDistance)*.16F;
  V3 target=add(player,{0,1.18F,0});
  V3 desiredEye=firstPerson?add(player,{0,1.62F,0}):add(target,{-forward.x*smoothedCameraDistance,1.05F+smoothedCameraDistance*.10F,-forward.z*smoothedCameraDistance});
+ if(!firstPerson){
+  V3 boom=sub(desiredEye,target);
+  for(int sample=1;sample<=28;++sample){
+   const float t=float(sample)/28.0F;const V3 point=add(target,scale(boom,t));
+   if(point.y<terrain(point.x,point.z)+.38F){desiredEye=add(target,scale(boom,std::max(.08F,t-.055F)));break;}
+   bool blocked=false;
+   for(const auto&block:blocks){
+    if(std::abs(point.x-float(block.x))<.53F&&std::abs(point.z-float(block.z))<.53F){
+     const float bottom=terrain(float(block.x),float(block.z))+float(block.y-1)*.92F;
+     if(point.y>bottom-.02F&&point.y<bottom+.94F){blocked=true;break;}
+    }
+   }
+   if(blocked){desiredEye=add(target,scale(boom,std::max(.08F,t-.055F)));break;}
+  }
+ }
  const float cameraBlend=1.0F-std::exp(-12.0F/60.0F);
  cameraPosition=add(cameraPosition,scale(sub(desiredEye,cameraPosition),cameraBlend));
  V3 eye=firstPerson?desiredEye:cameraPosition;
@@ -211,14 +233,14 @@ void render_android_frame() noexcept {
   const float bob=std::abs(std::sin(characterWalkPhase))*.035F;
   const float bodyY=player.y+bob;
   // A readable humanoid silhouette: legs, torso, arms, neck and head.
-  cube(world,player.x-.16F,bodyY+.34F+stride,player.z,.16F,.16F,.22F,.34F);
-  cube(world,player.x+.16F,bodyY+.34F-stride,player.z,.16F,.16F,.22F,.34F);
-  cube(world,player.x,bodyY+.94F,player.z,.30F,.18F,.43F,.78F);
-  cube(world,player.x-.39F,bodyY+.91F-stride*.35F,player.z,.12F,.88F,.62F,.42F);
-  cube(world,player.x+.39F,bodyY+.91F+stride*.35F,player.z,.12F,.88F,.62F,.42F);
-  cube(world,player.x,bodyY+1.30F,player.z,.10F,.78F,.48F,.31F);
-  cube(world,player.x,bodyY+1.62F,player.z,.23F,.91F,.72F,.55F);
-  cube(world,player.x,bodyY+1.82F,player.z-.035F,.12F,.20F,.13F,.10F);
+  orientedCube(world,player.x-.16F,bodyY+.34F+stride,player.z,.16F,.16F,.22F,.34F,playerFacing);
+  orientedCube(world,player.x+.16F,bodyY+.34F-stride,player.z,.16F,.16F,.22F,.34F,playerFacing);
+  orientedCube(world,player.x,bodyY+.94F,player.z,.30F,.18F,.43F,.78F,playerFacing);
+  orientedCube(world,player.x-.39F,bodyY+.91F-stride*.35F,player.z,.12F,.88F,.62F,.42F,playerFacing);
+  orientedCube(world,player.x+.39F,bodyY+.91F+stride*.35F,player.z,.12F,.88F,.62F,.42F,playerFacing);
+  orientedCube(world,player.x,bodyY+1.30F,player.z,.10F,.78F,.48F,.31F,playerFacing);
+  orientedCube(world,player.x,bodyY+1.62F,player.z,.23F,.91F,.72F,.55F,playerFacing);
+  orientedCube(world,player.x,bodyY+1.82F,player.z-.035F,.12F,.20F,.13F,.10F,playerFacing);
  }
  bindAndDraw(terrainBuffer,terrainVertexCount,m);
  bindAndDraw(landmarkBuffer,landmarkVertexCount,m);
