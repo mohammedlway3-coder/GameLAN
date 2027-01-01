@@ -1,54 +1,21 @@
 package com.gamelan.app
-
 import android.opengl.GLSurfaceView
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
-
-/**
- * Thin JNI bridge. Library loading is performed by MainActivity so failures
- * can be shown in the normal Android UI rather than crashing the GL thread.
- */
-class GameRenderer(
-    private val onFailure: (String) -> Unit
-) : GLSurfaceView.Renderer {
-    private var phase = 0f
-    @Volatile private var failed = false
-
-    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        invokeNative("Native surface initialization failed") {
-            nativeOnSurfaceCreated()
-        }
-    }
-
-    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
-        if (failed || width <= 0 || height <= 0) return
-        invokeNative("Native surface resize failed") {
-            nativeOnSurfaceChanged(width, height)
-        }
-    }
-
-    override fun onDrawFrame(gl: GL10?) {
-        if (failed) return
-        phase += 0.008f
-        invokeNative("Native rendering failed") {
-            nativeOnDrawFrame(phase)
-        }
-    }
-
-    private inline fun invokeNative(label: String, action: () -> Unit) {
-        if (failed) return
-        try {
-            action()
-        } catch (error: Throwable) {
-            failed = true
-            onFailure(
-                "$label.\n\n${error.javaClass.simpleName}: " +
-                    (error.message ?: "No further details")
-            )
-        }
-    }
-
-    private external fun nativeOnSurfaceCreated()
-    private external fun nativeOnSurfaceChanged(width: Int, height: Int)
-    private external fun nativeOnDrawFrame(phase: Float)
+class GameRenderer(private val onFailure:(String)->Unit):GLSurfaceView.Renderer {
+ private var phase=0f
+ @Volatile private var failed=false
+ override fun onSurfaceCreated(gl:GL10?,config:EGLConfig?){
+  try { if(!nativeOnSurfaceCreated()){failed=true;onFailure("The building game's OpenGL shader could not be initialized.")} }
+  catch(e:Throwable){report("Native renderer initialization failed",e)}
+ }
+ override fun onSurfaceChanged(gl:GL10?,w:Int,h:Int){if(!failed&&w>0&&h>0)invoke("Native surface resize failed"){nativeOnSurfaceChanged(w,h)}}
+ override fun onDrawFrame(gl:GL10?){if(!failed){phase+=.008f;invoke("Native rendering failed"){nativeOnDrawFrame(phase)}}}
+ fun handleTap(x:Float,y:Float,remove:Boolean){if(!failed)invoke("Building input failed"){nativeOnTap(x.coerceIn(0f,.999f),y.coerceIn(0f,.999f),remove)}}
+ private inline fun invoke(label:String,action:()->Unit){if(failed)return;try{action()}catch(e:Throwable){report(label,e)}}
+ private fun report(label:String,e:Throwable){failed=true;onFailure("$label.\n\n${e.javaClass.simpleName}: ${e.message?:"No further details"}")}
+ private external fun nativeOnSurfaceCreated():Boolean
+ private external fun nativeOnSurfaceChanged(width:Int,height:Int)
+ private external fun nativeOnTap(x:Float,y:Float,remove:Boolean)
+ private external fun nativeOnDrawFrame(phase:Float)
 }

@@ -1,11 +1,9 @@
 # GameLAN
-
-## Pixel Mix Arcade Godot conversion
-
-The native Godot 4 / GDScript conversion is in **[pixel_mix_arcade/](pixel_mix_arcade/)**.
-
-Start here:
-- [Pixel Mix Arcade setup and scope](pixel_mix_arcade/README.md)
-- [Porting checklist](pixel_mix_arcade/PORTING_STATUS.md)
-
-The conversion is in progress. The first milestone contains the original arcade catalogue, a LAN networking foundation, initial playable game ports, and a reusable 3D tycoon framework. See the porting checklist for what remains before this is a complete conversion or Android APK.
+GameLAN is a native-first Android game engine project. Development starts with **Blockworks**, a 3D building sandbox that is also the engine's first playable test.
+- Tap a grid tile to place a block.
+- Tap it again to stack a block.
+- Press and hold to remove the top block.
+- C++20 and OpenGL ES 3 render the world; Kotlin handles Android lifecycle and touch.
+- Rust is reserved for portable deterministic simulation systems.
+The former Pixel Mix Arcade collection has been retired from the active codebase. Its historical commits remain available.
+See [native_engine/README.md](native_engine/README.md) for architecture and build details.
