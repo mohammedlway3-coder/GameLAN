@@ -82,7 +82,7 @@ class MainActivity : Activity() {
             onSave = { snapshot -> worldPrefs.edit().putString("snapshot", snapshot).apply() },
             savedWorld = worldPrefs.getString("snapshot", "") ?: ""
         )
-        val view = GameSurfaceView(this, renderer).apply {
+        val view = GameSurfaceView(this, renderer) { renderer.placeBlock() }.apply {
             setEGLContextClientVersion(3)
             setEGLConfigChooser(8, 8, 8, 8, 16, 0)
             setPreserveEGLContextOnPause(true)
@@ -107,8 +107,6 @@ class MainActivity : Activity() {
         } }
         root.addView(mode, FrameLayout.LayoutParams(118, 46, Gravity.TOP or Gravity.START).apply { setMargins(12, 14, 0, 0) })
 
-        val build = button("＋ PLACE").apply { setOnClickListener { renderer.placeBlock() } }
-        root.addView(build, FrameLayout.LayoutParams(112, 50, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, 16, 82) })
         val remove = button("− REMOVE").apply { textSize = 11f; background = rounded(Color.rgb(154, 65, 65), 12); setOnClickListener { renderer.removeBlock() } }
         root.addView(remove, FrameLayout.LayoutParams(104, 44, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, 16, 28) })
         val jump = button("↑ JUMP").apply { textSize = 12f; background = rounded(Color.rgb(45, 135, 100), 12); setOnClickListener { renderer.jump() } }
@@ -116,11 +114,16 @@ class MainActivity : Activity() {
         val palette = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = rounded(Color.argb(190, 12, 22, 38), 16); setPadding(5, 5, 5, 5) }
         val materials = listOf("BLUE", "RED", "GOLD", "GREEN", "PURPLE")
         val materialColors = listOf(Color.rgb(55,145,220), Color.rgb(220,75,60), Color.rgb(220,160,45), Color.rgb(55,170,105), Color.rgb(145,90,205))
+        var activeMaterial = -1
         materials.forEachIndexed { index, name ->
             palette.addView(Button(this).apply {
                 text = name; textSize = 9f; isAllCaps = false; setTextColor(Color.WHITE); background = rounded(materialColors[index], 9)
-                setOnClickListener { renderer.setMaterial(index); materials.indices.forEach { i -> palette.getChildAt(i).alpha = if (i == index) 1f else .62f } }
-                alpha = if (index == 0) 1f else .62f
+                alpha = .62f
+                setOnClickListener {
+                    activeMaterial = if (activeMaterial == index) -1 else index
+                    renderer.setMaterial(activeMaterial)
+                    materials.indices.forEach { i -> palette.getChildAt(i).alpha = if (i == activeMaterial) 1f else .62f }
+                }
             }, LinearLayout.LayoutParams(0, 38, 1f).apply { setMargins(2, 0, 2, 0) })
         }
         root.addView(palette, FrameLayout.LayoutParams(250, 48, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { setMargins(0, 0, 0, 26) })
@@ -174,16 +177,25 @@ class MainActivity : Activity() {
     override fun onDestroy() { dismissPopup(); surface = null; super.onDestroy() }
 }
 
-private class GameSurfaceView(context: Context, val rendererBridge: GameRenderer) : GLSurfaceView(context) {
+private class GameSurfaceView(context: Context, val rendererBridge: GameRenderer, private val onWorldTap: () -> Unit) : GLSurfaceView(context) {
     private var lastX = 0f
     private var lastY = 0f
     private var lastPinchDistance = 0f
     private var zoomDistance = rendererBridge.currentCameraZoom()
     private var activeLookPointer = -1
+    private var tapCandidate = false
+    private var downX = 0f
+    private var downY = 0f
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { activeLookPointer = if (event.x > width * .38f) event.getPointerId(0) else -1; lastX = event.x; lastY = event.y; return true }
-            MotionEvent.ACTION_POINTER_DOWN -> { if (event.pointerCount >= 2) { lastPinchDistance = pointerDistance(event); activeLookPointer = -1 }; return true }
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x; downY = event.y
+                tapCandidate = event.x > width * .38f
+                activeLookPointer = if (tapCandidate) event.getPointerId(0) else -1
+                lastX = event.x; lastY = event.y
+                return true
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> { tapCandidate = false; if (event.pointerCount >= 2) { lastPinchDistance = pointerDistance(event); activeLookPointer = -1 }; return true }
             MotionEvent.ACTION_MOVE -> {
                 if (event.pointerCount >= 2) {
                     val distance = pointerDistance(event)
@@ -195,8 +207,9 @@ private class GameSurfaceView(context: Context, val rendererBridge: GameRenderer
                     return true
                 }
                 val dx = event.x - lastX; val dy = event.y - lastY
+                if (kotlin.math.abs(event.x - downX) > 14f || kotlin.math.abs(event.y - downY) > 14f) tapCandidate = false
                 lastX = event.x; lastY = event.y
-                if (activeLookPointer >= 0) rendererBridge.look(dx / width.coerceAtLeast(1), dy / height.coerceAtLeast(1))
+                if (activeLookPointer >= 0 && !tapCandidate) rendererBridge.look(dx / width.coerceAtLeast(1), dy / height.coerceAtLeast(1))
                 return true
             }
             MotionEvent.ACTION_POINTER_UP -> {
@@ -205,7 +218,12 @@ private class GameSurfaceView(context: Context, val rendererBridge: GameRenderer
                 if (remaining < event.pointerCount) { lastX = event.getX(remaining); lastY = event.getY(remaining); activeLookPointer = event.getPointerId(remaining) }
                 return true
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { lastPinchDistance = 0f; activeLookPointer = -1; performClick(); return true }
+            MotionEvent.ACTION_UP -> {
+                lastPinchDistance = 0f
+                if (tapCandidate && event.x > width * .38f) onWorldTap()
+                tapCandidate = false; activeLookPointer = -1; performClick(); return true
+            }
+            MotionEvent.ACTION_CANCEL -> { lastPinchDistance = 0f; tapCandidate = false; activeLookPointer = -1; return true }
         }
         return true
     }
