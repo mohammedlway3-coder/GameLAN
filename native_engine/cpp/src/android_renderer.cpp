@@ -246,7 +246,7 @@ float supportHeight(float px,float pz){
  for(int x=cx-1;x<=cx+1;++x)for(int z=cz-1;z<=cz+1;++z){
   for(int y=1;y<=15;++y){
    const auto*block=blocks.find(x,y,z);if(!block)continue;
-   const float surface=voxel_surface_height(*block,px,pz,terrain(float(x),float(z)));
+   const float surface=voxel_step_height(*block,px,pz,terrain(float(x),float(z)));
    if(std::isfinite(surface))floor=std::max(floor,surface);
   }
  }
