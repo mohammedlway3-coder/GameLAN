@@ -104,6 +104,7 @@ void uploadStatic(GLuint&handle,const std::vector<Vertex>&vertices,GLsizei&count
  glBufferData(GL_ARRAY_BUFFER,GLsizeiptr(vertices.size()*sizeof(Vertex)),vertices.data(),GL_STATIC_DRAW);
  count=GLsizei(vertices.size());
 }
+float terrain(float x,float z);
 void rebuildBlockMeshIfNeeded(){
  const std::uint64_t revision=blocks.revision();if(uploadedBlocksRevision==revision)return;
  blockMeshCache.clear();blockMeshCache.reserve(36U*blocks.size());
