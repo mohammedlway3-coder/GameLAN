@@ -58,7 +58,7 @@ std::array<float,16> lookAt(V3 eye,V3 center,V3 up){
 GLuint shader(GLenum type,const char*src){GLuint s=glCreateShader(type);glShaderSource(s,1,&src,nullptr);glCompileShader(s);GLint ok=0;glGetShaderiv(s,GL_COMPILE_STATUS,&ok);if(!ok){glDeleteShader(s);return 0;}return s;}
 bool init(){
  const char*vs="#version 300 es\nin vec3 aPosition;in vec3 aColor;uniform mat4 uMvp;out vec3 vColor;out vec3 vWorld;void main(){vColor=aColor;vWorld=aPosition;gl_Position=uMvp*vec4(aPosition,1.0);}";
- const char*fs="#version 300 es\nprecision mediump float;in vec3 vColor;in vec3 vWorld;uniform vec3 uEye;uniform vec3 uFogColor;out vec4 fragColor;void main(){vec3 dx=dFdx(vWorld);vec3 dy=dFdy(vWorld);vec3 normal=normalize(cross(dx,dy));float diffuse=abs(dot(normal,normalize(vec3(-0.42,0.82,0.36))));float lighting=0.48+0.52*diffuse;vec3 litColor=vColor*lighting;float fog=smoothstep(52.0,118.0,length(vWorld-uEye));fragColor=vec4(mix(litColor,uFogColor,fog),1.0);}";
+ const char*fs="#version 300 es\nprecision mediump float;in vec3 vColor;in vec3 vWorld;uniform vec3 uEye;uniform vec3 uFogColor;out vec4 fragColor;void main(){vec3 dx=dFdx(vWorld);vec3 dy=dFdy(vWorld);vec3 normal=normalize(cross(dx,dy));float diffuse=max(dot(normal,normalize(vec3(-0.42,0.82,0.36))),0.0);float lighting=0.72+0.28*diffuse;vec3 litColor=vColor*lighting;float fog=smoothstep(52.0,118.0,length(vWorld-uEye));fragColor=vec4(mix(litColor,uFogColor,fog),1.0);}";
  GLuint v=shader(GL_VERTEX_SHADER,vs),f=shader(GL_FRAGMENT_SHADER,fs);if(!v||!f)return false;
  program=glCreateProgram();glAttachShader(program,v);glAttachShader(program,f);glBindAttribLocation(program,0,"aPosition");glBindAttribLocation(program,1,"aColor");glLinkProgram(program);glDeleteShader(v);glDeleteShader(f);
  GLint ok=0;glGetProgramiv(program,GL_LINK_STATUS,&ok);if(!ok){glDeleteProgram(program);program=0;return false;}
@@ -102,7 +102,7 @@ void drawDynamic(const std::vector<Vertex>&vertices,const std::array<float,16>&m
  glBufferData(GL_ARRAY_BUFFER,GLsizeiptr(vertices.size()*sizeof(Vertex)),vertices.data(),GL_STREAM_DRAW);
  bindAndDraw(buffer,GLsizei(vertices.size()),m);
 }
-float terrain(float x,float z){return .16F*std::sin(x*.16F)*std::cos(z*.13F)+.08F*std::sin((x+z)*.23F);}
+float terrain(float x,float z){return .055F*std::sin(x*.12F)*std::cos(z*.10F)+.025F*std::sin((x+z)*.16F); }
 void buildStaticWorld(){
  terrainMesh.clear(); landmarkMesh.clear(); terrainMesh.reserve(96U*96U*6U); landmarkMesh.reserve(200U*36U);
  constexpr int extent=48;
@@ -118,8 +118,8 @@ void buildStaticWorld(){
  for(int z=-44;z<=44;z+=8)for(int x=-44;x<=44;x+=8){
   if((x*x+z*z)<100||((x*13+z*7)%5)==0)continue;
   float h=terrain(float(x),float(z));
-  cube(landmarkMesh,float(x),h+.65F,float(z),.16F,.34F,.22F,.12F);
-  cube(landmarkMesh,float(x),h+1.55F,float(z),.78F,.12F,.39F,.22F);
+  cube(landmarkMesh,float(x),h+.16F,float(z),.16F,.34F,.22F,.12F);
+  cube(landmarkMesh,float(x),h+.95F,float(z),.72F,.12F,.39F,.22F);
  }
  // Central workshop tower and colorful roof.
  for(int level=0;level<4;++level)cube(landmarkMesh,0,terrain(0,0)+.55F+float(level)*.72F,0,.52F,.28F,.42F,.62F);
@@ -156,9 +156,9 @@ void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds
  if(inputLength>1.0F)desired=scale(desired,1.0F/inputLength);
  const float moveSpeed=6.0F;
  auto overlapsBlock=[&](float px,float py,float pz,const Block&block){
-  const float blockBottom=terrain(float(block.x),float(block.z))+float(block.y-1)*.92F;
-  const float blockTop=blockBottom+.92F;
-  const bool horizontal=std::abs(px-float(block.x))<.78F&&std::abs(pz-float(block.z))<.78F;
+  const float blockBottom=terrain(float(block.x),float(block.z))+float(block.y-1);
+  const float blockTop=blockBottom+1.0F;
+  const bool horizontal=std::abs(px-float(block.x))<.82F&&std::abs(pz-float(block.z))<.82F;
   return horizontal&&py+1.78F>blockBottom+.015F&&py<blockTop-.015F;
  };
  for(std::uint32_t tick=0;tick<frame.fixed_updates;++tick){
@@ -180,7 +180,7 @@ void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds
   player.y+=verticalVelocity*fixedDt;
   for(const auto&block:blocks){
    if(std::abs(player.x-float(block.x))<.78F&&std::abs(player.z-float(block.z))<.78F){
-    const float top=terrain(float(block.x),float(block.z))+float(block.y)*.92F;
+    const float top=terrain(float(block.x),float(block.z))+float(block.y);
     if(previousY>=top-.04F&&player.y<=top&&verticalVelocity<=0.0F)floor=std::max(floor,top);
    }
   }
@@ -199,8 +199,8 @@ void tap_build_world(bool remove) noexcept {
  if(selectedMaterial<0)return;
  int y=top==blocks.end()?1:top->y+1;
  if(y>=16||blocks.size()>=1500)return;
- const float candidateBottom=terrain(float(x),float(z))+float(y-1)*.92F;
- const float candidateTop=candidateBottom+.92F;
+ const float candidateBottom=terrain(float(x),float(z))+float(y-1);
+ const float candidateTop=candidateBottom+1.0F;
  const bool intersectsPlayer=std::abs(player.x-float(x))<.78F&&std::abs(player.z-float(z))<.78F&&player.y+1.78F>candidateBottom+.015F&&player.y<candidateTop-.015F;
  if(!intersectsPlayer)blocks.push_back({x,y,z,selectedMaterial});
 }
@@ -235,9 +235,9 @@ void render_android_frame() noexcept {
    const float t=float(sample)/28.0F;const V3 point=add(target,scale(boom,t));
    if(point.y<terrain(point.x,point.z)+.38F){desiredEye=add(target,scale(boom,std::max(.08F,t-.055F)));cameraBlocked=true;break;}
    for(const auto&block:blocks){
-    if(std::abs(point.x-float(block.x))<.53F&&std::abs(point.z-float(block.z))<.53F){
-     const float bottom=terrain(float(block.x),float(block.z))+float(block.y-1)*.92F;
-     if(point.y>bottom-.02F&&point.y<bottom+.94F){cameraBlocked=true;break;}
+    if(std::abs(point.x-float(block.x))<.56F&&std::abs(point.z-float(block.z))<.56F){
+     const float bottom=terrain(float(block.x),float(block.z))+float(block.y-1);
+     if(point.y>bottom-.02F&&point.y<bottom+1.02F){cameraBlocked=true;break;}
     }
    }
    if(cameraBlocked){desiredEye=add(target,scale(boom,std::max(.08F,t-.055F)));break;}
@@ -273,7 +273,7 @@ void render_android_frame() noexcept {
   if(dx*dx+dz*dz>6400.0F)continue;
   const float colors[5][3]={{.22F,.58F,.91F},{.95F,.34F,.24F},{.98F,.72F,.22F},{.28F,.78F,.48F},{.68F,.43F,.92F}};
   const auto&color=colors[std::clamp(b.material,0,4)];
-  cube(world,float(b.x),terrain(float(b.x),float(b.z))+.46F+float(b.y-1)*.92F,float(b.z),.45F,color[0],color[1],color[2]);
+  cube(world,float(b.x),terrain(float(b.x),float(b.z))+.5F+float(b.y-1),float(b.z),.5F,color[0],color[1],color[2]);
  }
  drawDynamic(world,m);
 }
