@@ -22,6 +22,7 @@ struct Vertex { float x, y, z, r, g, b, nx, ny, nz, roughness, metallic, ao; };
 GLuint program = 0, buffer = 0, terrainBuffer = 0, landmarkBuffer = 0, blocksBuffer = 0, shadowBuffer = 0, vertexArray = 0;
 GLsizei terrainVertexCount = 0, landmarkVertexCount = 0, blocksVertexCount = 0, shadowVertexCount = 0;
 std::uint64_t uploadedBlocksRevision = UINT64_MAX;
+float lastShadowPhase = -1.0F;
 std::vector<Vertex> blockMeshCache, blockShadowMesh;
 GLint mvpLoc = -1, eyeLoc = -1, fogLoc = -1, sunDirectionLoc = -1, sunColorLoc = -1, ambientColorLoc = -1, lightCountLoc = -1, lightsLoc = -1;
 V3 renderEye{0,0,0};
@@ -150,6 +151,7 @@ void uploadStatic(GLuint&handle,const std::vector<Vertex>&vertices,GLsizei&count
 float terrain(float x,float z);
 void exposedVoxel(std::vector<Vertex>&,const VoxelWorld&,const VoxelBlock&);
 void rebuildBlockMeshIfNeeded(){
+ if(lastShadowPhase<0.0F||std::abs(dayPhase-lastShadowPhase)>.0015F){lastShadowPhase=dayPhase;uploadedBlocksRevision=UINT64_MAX;}
  const std::uint64_t revision=blocks.revision();if(uploadedBlocksRevision==revision)return;
  blockMeshCache.clear();blockShadowMesh.clear();blockMeshCache.reserve(72U*blocks.size());blockShadowMesh.reserve(6U*blocks.size());
  const float sunHeight=std::sin(dayPhase*2.0F*pi);\n for(const auto&entry:blocks.entries()){const auto&b=entry.second;exposedVoxel(blockMeshCache,blocks,b);if(sunHeight>.08F&&b.shape!=4){const float h=std::max(0.0F,float(b.y)-.5F),shadowX=std::clamp(.42F*h/sunHeight,-3.0F,3.0F),shadowZ=std::clamp(-.36F*h/sunHeight,-3.0F,3.0F),gx=float(b.x),gz=float(b.z),gy=terrain(gx,gz)+.018F;quad(blockShadowMesh,{gx-.48F,gy,gz-.48F},{gx+.48F,gy,gz-.48F},{gx+shadowX+.48F,gy,gz+shadowZ+.48F},{gx+shadowX-.48F,gy,gz+shadowZ+.48F},.025F,.030F,.042F,.98F,0.0F,.22F);}}
@@ -256,6 +258,7 @@ void rebuildPhysicsWorld(){
  for(const auto&entry:blocks.entries())addBlockCollider(entry.second);
 }
 
+void rotateBlockPart(std::vector<Vertex>&part,const VoxelBlock&b){const float a=float(b.rotation)*pi*.5F,c=std::cos(a),sn=std::sin(a);for(auto&v:part){const float dx=v.x-float(b.x),dz=v.z-float(b.z);v.x=float(b.x)+dx*c+dz*sn;v.z=float(b.z)-dx*sn+dz*c;}}
 void exposedVoxel(std::vector<Vertex>&out,const VoxelWorld&world,const VoxelBlock&b){
  const float x0=float(b.x)-.5F,x1=float(b.x)+.5F,z0=float(b.z)-.5F,z1=float(b.z)+.5F;
  const float y0=terrain(float(b.x),float(b.z))+float(b.y-1),y1=y0+1.0F;
@@ -383,7 +386,7 @@ void tap_build_world(bool remove) noexcept {
 }
 std::string save_android_world() {
  std::ostringstream out;
- out<<std::fixed<<std::setprecision(5)<<"GLW1 "<<player.x<<' '<<player.y<<' '<<player.z<<' '<<yaw<<' '<<pitch<<' '<<cameraDistance<<' '<<firstPerson<<' '<<blocks.size()<<'\n';
+ out<<std::fixed<<std::setprecision(5)<<"GLW2 "<<player.x<<' '<<player.y<<' '<<player.z<<' '<<yaw<<' '<<pitch<<' '<<cameraDistance<<' '<<firstPerson<<' '<<blocks.size()<<'\n';
  for(const auto&entry:blocks.entries()){const auto&b=entry.second;out<<b.x<<' '<<b.y<<' '<<b.z<<' '<<b.material<<'\n';}
  return out.str();
 }
