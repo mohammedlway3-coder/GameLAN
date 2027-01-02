@@ -1,0 +1,16 @@
+{
+  "versionName": "v0.4.0",
+  "versionCode": 100030,
+  "apkUrl": "https://github.com/mohammedlway3-coder/GameLAN/releases/download/v0.4.0/gamelan-arm64-v8a.apk",
+  "sha256": "d8d7abca2851dac5695d8801d41fa9fe061d88754e2550e88e56672311b6b573",
+  "sizeBytes": 3574107,
+  "delta": {
+    "fromVersionCode": 100028,
+    "fromSha256": "52e5b095a0cefb1b601c3175ccc3adbdb25758864b927fe97dac4848bf2355f0",
+    "toVersionCode": 100030,
+    "abi": "arm64-v8a",
+    "deltaUrl": "https://github.com/mohammedlway3-coder/GameLAN/releases/download/v0.4.0/gamelan-update.gdlt",
+    "deltaSha256": "effcb23add5b6361689c3b7a93dbe3f871ee90d59e4bb931b67deaf4438016ee",
+    "sizeBytes": 890534
+  }
+}
