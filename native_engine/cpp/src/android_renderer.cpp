@@ -173,22 +173,26 @@ void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds
   horizontalVelocity=add(horizontalVelocity,scale(sub(targetVelocity,horizontalVelocity),blend));
   const float nextX=player.x+horizontalVelocity.x*fixedDt;
   bool blockedX=false;
-  for(const auto&entry:blocks.entries())if(overlapsBlock(nextX,player.y,player.z,entry.second)){blockedX=true;break;}
+  for(int bx=int(std::floor(nextX))-1;bx<=int(std::floor(nextX))+1&&!blockedX;++bx)
+   for(int bz=int(std::floor(player.z))-1;bz<=int(std::floor(player.z))+1&&!blockedX;++bz)
+    for(int by=1;by<=15;++by){const auto*block=blocks.find(bx,by,bz);if(block&&overlapsBlock(nextX,player.y,player.z,*block)){blockedX=true;break;}}
   if(!blockedX)player.x=nextX;else horizontalVelocity.x=0;
   const float nextZ=player.z+horizontalVelocity.z*fixedDt;
   bool blockedZ=false;
-  for(const auto&entry:blocks.entries())if(overlapsBlock(player.x,player.y,nextZ,entry.second)){blockedZ=true;break;}
+  for(int bx=int(std::floor(player.x))-1;bx<=int(std::floor(player.x))+1&&!blockedZ;++bx)
+   for(int bz=int(std::floor(nextZ))-1;bz<=int(std::floor(nextZ))+1&&!blockedZ;++bz)
+    for(int by=1;by<=15;++by){const auto*block=blocks.find(bx,by,bz);if(block&&overlapsBlock(player.x,player.y,nextZ,*block)){blockedZ=true;break;}}
   if(!blockedZ)player.z=nextZ;else horizontalVelocity.z=0;
   float floor=terrain(player.x,player.z);
   verticalVelocity-=19.0F*fixedDt;
   const float previousY=player.y;
   player.y+=verticalVelocity*fixedDt;
-  for(const auto&entry:blocks.entries()){const auto&block=entry.second;
-   if(std::abs(player.x-float(block.x))<.78F&&std::abs(player.z-float(block.z))<.78F){
-    const float top=terrain(float(block.x),float(block.z))+float(block.y);
-    if(previousY>=top-.04F&&player.y<=top&&verticalVelocity<=0.0F)floor=std::max(floor,top);
-   }
-  }
+  for(int bx=int(std::floor(player.x))-1;bx<=int(std::floor(player.x))+1;++bx)
+   for(int bz=int(std::floor(player.z))-1;bz<=int(std::floor(player.z))+1;++bz)
+    for(int by=1;by<=15;++by){const auto*block=blocks.find(bx,by,bz);if(block&&std::abs(player.x-float(block->x))<.78F&&std::abs(player.z-float(block->z))<.78F){
+     const float top=terrain(float(block->x),float(block->z))+float(block->y);
+     if(previousY>=top-.04F&&player.y<=top&&verticalVelocity<=0.0F)floor=std::max(floor,top);
+    }}
   if(player.y<=floor){player.y=floor;verticalVelocity=0;grounded=true;}
  }
 }
@@ -241,12 +245,12 @@ void render_android_frame() noexcept {
   for(int sample=1;sample<=28;++sample){
    const float t=float(sample)/28.0F;const V3 point=add(target,scale(boom,t));
    if(point.y<terrain(point.x,point.z)+.38F){desiredEye=add(target,scale(boom,std::max(.08F,t-.055F)));cameraBlocked=true;break;}
-   for(const auto&entry:blocks.entries()){const auto&block=entry.second;
-    if(std::abs(point.x-float(block.x))<.56F&&std::abs(point.z-float(block.z))<.56F){
-     const float bottom=terrain(float(block.x),float(block.z))+float(block.y-1);
-     if(point.y>bottom-.02F&&point.y<bottom+1.02F){cameraBlocked=true;break;}
-    }
-   }
+   for(int bx=int(std::floor(point.x))-1;bx<=int(std::floor(point.x))+1&&!cameraBlocked;++bx)
+    for(int bz=int(std::floor(point.z))-1;bz<=int(std::floor(point.z))+1&&!cameraBlocked;++bz)
+     for(int by=1;by<=15;++by){const auto*block=blocks.find(bx,by,bz);if(block&&std::abs(point.x-float(block->x))<.56F&&std::abs(point.z-float(block->z))<.56F){
+      const float bottom=terrain(float(block->x),float(block->z))+float(block->y-1);
+      if(point.y>bottom-.02F&&point.y<bottom+1.02F){cameraBlocked=true;break;}
+     }}
    if(cameraBlocked){desiredEye=add(target,scale(boom,std::max(.08F,t-.055F)));break;}
   }
  }
