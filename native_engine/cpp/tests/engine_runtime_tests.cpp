@@ -74,6 +74,9 @@ int main() {
     assert(std::abs(gamelan::voxel_surface_height(stair,0,-.25F,0)-1.0F)<1.0e-5F);
     assert(std::abs(gamelan::voxel_surface_height(stair,0,.25F,0)-.5F)<1.0e-5F);
     assert(std::abs(gamelan::voxel_player_surface_height(stair,0,.30F,0)-1.0F)<1.0e-5F);
+    assert(std::abs(gamelan::voxel_step_height(stair,0,.30F,0)-1.0F)<1.0e-5F);
+    const gamelan::VoxelBlock slope_for_step{0,1,0,0,2,0};
+    assert(std::abs(gamelan::voxel_step_height(slope_for_step,0,.30F,0)-.20F)<1.0e-5F);
     const gamelan::VoxelBlock rotated_stair{0,1,0,0,1,1};
     assert(std::abs(gamelan::voxel_surface_height(rotated_stair,-.25F,0,0)-1.0F)<1.0e-5F);
     assert(std::abs(gamelan::voxel_surface_height(rotated_stair,.25F,0,0)-.5F)<1.0e-5F);
