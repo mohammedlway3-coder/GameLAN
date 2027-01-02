@@ -273,12 +273,47 @@ void rebuildPhysicsWorld(){
 }
 
 void rotateBlockPart(std::vector<Vertex>&part,const VoxelBlock&b){const float a=float(b.rotation)*pi*.5F,c=std::cos(a),sn=std::sin(a);for(auto&v:part){const float dx=v.x-float(b.x),dz=v.z-float(b.z);v.x=float(b.x)+dx*c+dz*sn;v.z=float(b.z)-dx*sn+dz*c;}}
+void appendVoxelShape(std::vector<Vertex>&out,const VoxelBlock&b,float y0,
+                       float r,float g,float bl,float rough,float metal,float ao){
+ std::vector<Vertex> part;part.reserve(180);
+ const float x=float(b.x),z=float(b.z),y=y0;
+ if(b.shape==1){
+  cuboid(part,x,y+.25F,z,.5F,.25F,.5F,r,g,bl,rough,ao);
+  cuboid(part,x,y+.75F,z-.25F,.5F,.25F,.25F,r,g,bl,rough,ao);
+ }else if(b.shape==2){
+  const V3 a{x-.5F,y,z-.5F},bb{x+.5F,y,z-.5F},c{x+.5F,y,z+.5F},d{x-.5F,y,z+.5F};
+  const V3 e{x-.5F,y+1.0F,z-.5F},f{x+.5F,y+1.0F,z-.5F};
+  quad(part,a,bb,c,d,r,g,bl,rough,metal,ao);
+  quad(part,a,e,f,bb,r,g,bl,rough,metal,ao);
+  quad(part,e,d,c,f,r,g,bl,rough,metal,ao);
+  quad(part,a,d,e,e,r,g,bl,rough,metal,ao);
+  quad(part,bb,f,c,c,r,g,bl,rough,metal,ao);
+ }else if(b.shape==3){
+  cuboid(part,x,y+.25F,z,.5F,.25F,.5F,r,g,bl,rough,ao);
+  cuboid(part,x-.25F,y+.75F,z-.25F,.25F,.25F,.25F,r,g,bl,rough,ao);
+ }else if(b.shape==4){
+  const float rail=std::max(.06F,rough*.07F);
+  cuboid(part,x-.32F,y+.50F,z+.32F,.04F,.45F,.045F,r*.78F,g*.78F,bl*.78F,.92F,ao);
+  cuboid(part,x+.32F,y+.50F,z+.32F,.04F,.45F,.045F,r*.78F,g*.78F,bl*.78F,.92F,ao);
+  for(float rungY:{.20F,.50F,.80F})
+   cuboid(part,x,y+rungY,z+.32F,.34F,.04F,.055F,r,g,bl,.86F,ao);
+  (void)rail;
+ }else if(b.shape==5){
+  cuboid(part,x,y+.055F,z,.12F,.055F,.12F,.42F,.25F,.11F,.72F,.88F);
+  cuboid(part,x,y+.39F,z,.065F,.34F,.065F,.48F,.28F,.12F,.65F,.90F);
+  cuboid(part,x,y+.78F,z,.18F,.14F,.18F,.98F,.62F,.25F,.28F,.98F);
+  cuboid(part,x,y+.78F,z,.105F,.09F,.105F,1.0F,.84F,.48F,.22F,1.0F);
+ }
+ rotateBlockPart(part,b);
+ out.insert(out.end(),part.begin(),part.end());
+}
 void exposedVoxel(std::vector<Vertex>&out,const VoxelWorld&world,const VoxelBlock&b){
  const float x0=float(b.x)-.5F,x1=float(b.x)+.5F,z0=float(b.z)-.5F,z1=float(b.z)+.5F;
  const float y0=terrain(float(b.x),float(b.z))+float(b.y-1),y1=y0+1.0F;
  const auto&m=BlockMaterialLibrary::get(b.material);
  const float r=m.base_color[0],g=m.base_color[1],bl=m.base_color[2];
  const float rough=m.roughness,metal=m.metallic,ao=m.ambient_occlusion;
+ if(b.shape!=0){appendVoxelShape(out,b,y0,r,g,bl,rough,metal,ao);return;}
  if(!world.find(b.x,b.y,b.z+1))quad(out,{x0,y0,z1},{x1,y0,z1},{x1,y1,z1},{x0,y1,z1},r,g,bl,rough,metal,ao);
  if(!world.find(b.x,b.y,b.z-1))quad(out,{x1,y0,z0},{x0,y0,z0},{x0,y1,z0},{x1,y1,z0},r,g,bl,rough,metal,ao);
  if(!world.find(b.x-1,b.y,b.z))quad(out,{x0,y0,z0},{x0,y0,z1},{x0,y1,z1},{x0,y1,z0},r,g,bl,rough,metal,ao);
@@ -353,7 +388,6 @@ void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds
   const bool climbing=touchingLadder()&&std::abs(forward)>.12F;
   if(climbing){verticalVelocity=forward*4.0F;grounded=false;}
   else verticalVelocity-=19.0F*fixedDt;
-  const float previousY=player.y;
   player.y+=verticalVelocity*fixedDt;
   if(player.y<=floor&&verticalVelocity<=0.0F){player.y=floor;verticalVelocity=0;grounded=true;}
   const float horizontalSpeed=std::sqrt(horizontalVelocity.x*horizontalVelocity.x+horizontalVelocity.z*horizontalVelocity.z);
