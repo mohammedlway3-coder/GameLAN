@@ -311,7 +311,7 @@ void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds
      if(previousY>=top-.04F&&player.y<=top&&verticalVelocity<=0.0F)floor=std::max(floor,top);
     }}
   if(player.y<=floor){player.y=floor;verticalVelocity=0;grounded=true;}
-  const horizontalSpeed=std::sqrt(horizontalVelocity.x*horizontalVelocity.x+horizontalVelocity.z*horizontalVelocity.z);
+  const float horizontalSpeed=std::sqrt(horizontalVelocity.x*horizontalVelocity.x+horizontalVelocity.z*horizontalVelocity.z);
   characterWalkPhase+=horizontalSpeed*fixedDt*1.35F;
  }
 }
