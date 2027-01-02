@@ -127,7 +127,11 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(0, 38, 1f).apply { setMargins(2, 0, 2, 0) })
         }
         root.addView(palette, FrameLayout.LayoutParams(250, 48, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { setMargins(0, 0, 0, 72) })
-        val shapes = listOf("CUBE", "STAIR", "SLOPE", "CORNER", "LADDER", "LANTERN")\n        val shapePalette = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = rounded(Color.argb(205, 12, 22, 38), 14); setPadding(3, 3, 3, 3) }\n        var activeShape = 0\n        shapes.forEachIndexed { index, name -> shapePalette.addView(Button(this).apply { text = name; textSize = 8f; isAllCaps = false; setTextColor(Color.WHITE); background = rounded(if (index == 0) Color.rgb(45, 135, 100) else Color.rgb(42, 61, 82), 7); setOnClickListener { activeShape = index; renderer.setShape(index); shapes.indices.forEach { i -> shapePalette.getChildAt(i).alpha = if (i == activeShape) 1f else .58f } } }, LinearLayout.LayoutParams(0, 36, 1f).apply { setMargins(1, 0, 1, 0) }) }\n        root.addView(shapePalette, FrameLayout.LayoutParams(340, 44, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { setMargins(0, 0, 0, 24) })
+        val shapes = listOf("CUBE", "STAIR", "SLOPE", "CORNER", "LADDER", "LANTERN")
+        val shapePalette = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = rounded(Color.argb(205, 12, 22, 38), 14); setPadding(3, 3, 3, 3) }
+        var activeShape = 0
+        shapes.forEachIndexed { index, name -> shapePalette.addView(Button(this).apply { text = name; textSize = 8f; isAllCaps = false; setTextColor(Color.WHITE); background = rounded(if (index == 0) Color.rgb(45, 135, 100) else Color.rgb(42, 61, 82), 7); setOnClickListener { activeShape = index; renderer.setShape(index); shapes.indices.forEach { i -> shapePalette.getChildAt(i).alpha = if (i == activeShape) 1f else .58f } } }, LinearLayout.LayoutParams(0, 36, 1f).apply { setMargins(1, 0, 1, 0) }) }
+        root.addView(shapePalette, FrameLayout.LayoutParams(340, 44, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { setMargins(0, 0, 0, 24) })
         root.addView(label("SHAPE + MATERIAL • ROTATION FOLLOWS VIEW", 9, Color.rgb(220, 232, 248)).apply {
             gravity = Gravity.CENTER; setBackgroundColor(Color.argb(150, 8, 13, 24))
         }, FrameLayout.LayoutParams(250, 22, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { setMargins(0, 0, 0, 76) })
