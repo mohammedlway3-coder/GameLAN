@@ -189,28 +189,29 @@ void appendTerrainColumn(std::vector<Vertex>&out,int x,int z){
 }
 void appendTree(std::vector<Vertex>&out,int x,int z){
  const float ground=float(surfaceHeight(x,z));
- // A continuous, narrow log core. The old stack used tiny cubes with large
- // vertical gaps, which made every trunk look like four floating stumps.
- cuboid(out,float(x),ground+.50F,float(z),.19F,.50F,.19F,.34F,.20F,.105F,.96F);
- cuboid(out,float(x),ground+1.48F,float(z),.18F,.50F,.18F,.39F,.24F,.125F,.94F);
- cuboid(out,float(x),ground+2.44F,float(z),.17F,.50F,.17F,.31F,.18F,.095F,.96F);
- // Layered canopy with a broad lower skirt and a tapered crown.
- const int lower[8][2]={{-1,-1},{0,-1},{1,-1},{-1,0},{1,0},{-1,1},{0,1},{1,1}};
- for(const auto&cell:lower){
-  const int dx=cell[0],dz=cell[1];
-  if((dx==0&&dz==0))continue;
-  const int shade=worldHash(x+dx*17,z+dz*19)%5;
-  const float green=.34F+float(shade)*.018F;
-  cube(out,float(x+dx),ground+2.88F,float(z+dz),.49F,.105F,green,.13F,.9F,0.0F,.90F);
+ const int variant=worldHash(x+71,z-29)%4;
+ const float leanX=float((worldHash(x+9,z+41)%7)-3)*.035F;
+ const float leanZ=float((worldHash(x-17,z+13)%7)-3)*.035F;
+ const float bark=float(worldHash(x+5,z+7)%9)*.009F;
+ // Tapered trunk and branch forks, with deterministic variation per tree.
+ cuboid(out,float(x),ground+.78F,float(z),.22F,.78F,.22F,.29F+bark,.16F+bark*.5F,.085F,.96F);
+ cuboid(out,float(x)+leanX,ground+1.92F,float(z)+leanZ,.155F,.42F,.155F,.35F+bark,.205F+bark*.5F,.105F,.94F);
+ cuboid(out,float(x)-.34F,ground+2.35F,float(z)+.05F,.075F,.48F,.075F,.31F,.18F,.09F,.98F);
+ cuboid(out,float(x)+.34F,ground+2.42F,float(z)-.08F,.07F,.43F,.07F,.32F,.19F,.095F,.98F);
+ if(variant==0){
+  ellipsoid(out,{float(x),ground+3.12F,float(z)},{1.18F,1.20F,1.12F},.105F,.31F,.125F,.94F);
+  ellipsoid(out,{float(x)+leanX,ground+3.92F,float(z)+leanZ},{.88F,1.02F,.86F},.115F,.36F,.145F,.96F);
+  ellipsoid(out,{float(x)+leanX*1.5F,ground+4.58F,float(z)+leanZ*1.5F},{.48F,.76F,.49F},.13F,.40F,.16F,.96F);
+ }else{
+  const float tint=float(variant)*.012F;
+  ellipsoid(out,{float(x)-.43F,ground+3.55F,float(z)+.12F},{.86F,.88F,.82F},.12F,.35F+tint,.13F,.98F);
+  ellipsoid(out,{float(x)+.43F,ground+3.60F,float(z)-.10F},{.86F,.91F,.82F},.14F,.40F+tint,.16F,.98F);
+  ellipsoid(out,{float(x),ground+4.05F,float(z)},{.76F,.82F,.75F},.16F,.43F+tint,.18F,.98F);
  }
- for(int dx=-1;dx<=1;++dx)for(int dz=-1;dz<=1;++dz){
-  if(std::abs(dx)+std::abs(dz)>2)continue;
-  const int shade=worldHash(x+dx*23,z+dz*29)%5;
-  cube(out,float(x)+float(dx)*.88F,ground+3.58F,float(z)+float(dz)*.88F,.47F,.105F,.39F+float(shade)*.016F,.14F,.92F,0.0F,.92F);
+ if(variant==1||variant==3){
+  ellipsoid(out,{float(x)+.58F,ground+.16F,float(z)+.36F},{.27F,.16F,.24F},.12F,.29F,.095F,.98F);
+  ellipsoid(out,{float(x)-.48F,ground+.13F,float(z)-.42F},{.22F,.13F,.20F},.16F,.34F,.11F,.98F);
  }
- cube(out,float(x),ground+4.22F,float(z),.43F,.11F,.43F,.15F,.92F,0.0F,.94F);
- cube(out,float(x)-.42F,ground+3.52F,float(z)+.40F,.34F,.10F,.36F,.13F,.94F,0.0F,.94F);
- cube(out,float(x)+.42F,ground+3.52F,float(z)-.40F,.34F,.10F,.36F,.13F,.94F,0.0F,.94F);
 }
 void buildStreamedWorld(){
  terrainMesh.clear();landmarkMesh.clear();constexpr int chunkSize=16,chunkRadius=3;
@@ -221,7 +222,17 @@ void buildStreamedWorld(){
   for(int z=sz;z<sz+chunkSize;++z)for(int x=sx;x<sx+chunkSize;++x){
    appendTerrainColumn(terrainMesh,x,z);const int hash=worldHash(x,z);const bool spawnClear=(x*x+z*z)<144;
    if(!spawnClear&&hash%23==0)appendTree(landmarkMesh,x,z);
-   if(!spawnClear&&hash%97==0){const float y=float(surfaceHeight(x,z));cube(landmarkMesh,float(x),y+.32F,float(z),.30F,.39F,.40F,.42F);cube(landmarkMesh,float(x),y+.70F,float(z),.22F,.48F,.49F,.51F);}
+   if(!spawnClear&&hash%97==0){
+    const float y=float(surfaceHeight(x,z));
+    const float sx=.34F+float(hash%5)*.045F,sz=.30F+float((hash/7)%5)*.045F;
+    ellipsoid(landmarkMesh,{float(x),y+sx*.52F,float(z)},{sx,sx*.72F,sz},.34F,.37F,.39F,.94F);
+    if(hash%3==0)ellipsoid(landmarkMesh,{float(x)+.42F,y+.19F,float(z)-.18F},{.22F,.18F,.25F},.42F,.44F,.45F,.96F);
+   }
+   if(!spawnClear&&hash%173==0){
+    const float y=float(surfaceHeight(x,z));
+    cuboid(landmarkMesh,float(x),y+.20F,float(z),.13F,.18F,.78F,.28F,.17F,.09F,.98F);
+    ellipsoid(landmarkMesh,{float(x)-.36F,y+.24F,float(z)+.18F},{.18F,.17F,.18F},.34F,.22F,.12F,.98F);
+   }
   }
  }
  const float spawnGround=float(surfaceHeight(0,0));
