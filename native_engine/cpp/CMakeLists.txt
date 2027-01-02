@@ -33,6 +33,7 @@ add_library(gamelan_runtime STATIC
 
 target_include_directories(gamelan_runtime PUBLIC include)
 target_compile_features(gamelan_runtime PUBLIC cxx_std_20)
+target_link_libraries(gamelan_runtime PUBLIC Jolt)
 
 if(MSVC)
     target_compile_options(gamelan_runtime PRIVATE /W4 /WX)
