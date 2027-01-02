@@ -1,5 +1,6 @@
 #include <GLES3/gl3.h>
 #include "gamelan/engine_runtime.hpp"
+#include "gamelan/material.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -13,9 +14,9 @@
 namespace gamelan {
 namespace {
 struct V3 { float x, y, z; };
-struct Vertex { float x, y, z, r, g, b; };
+struct Vertex { float x, y, z, r, g, b, nx, ny, nz, roughness, metallic, ao; };
 struct Block { int x, y, z, material; };
-GLuint program = 0, buffer = 0, terrainBuffer = 0, landmarkBuffer = 0;
+GLuint program = 0, buffer = 0, terrainBuffer = 0, landmarkBuffer = 0, vertexArray = 0;
 GLsizei terrainVertexCount = 0, landmarkVertexCount = 0;
 GLint mvpLoc = -1, eyeLoc = -1, fogLoc = -1;
 V3 renderEye{0,0,0};
@@ -57,23 +58,25 @@ std::array<float,16> lookAt(V3 eye,V3 center,V3 up){
 }
 GLuint shader(GLenum type,const char*src){GLuint s=glCreateShader(type);glShaderSource(s,1,&src,nullptr);glCompileShader(s);GLint ok=0;glGetShaderiv(s,GL_COMPILE_STATUS,&ok);if(!ok){glDeleteShader(s);return 0;}return s;}
 bool init(){
- const char*vs="#version 300 es\nin vec3 aPosition;in vec3 aColor;uniform mat4 uMvp;out vec3 vColor;out vec3 vWorld;void main(){vColor=aColor;vWorld=aPosition;gl_Position=uMvp*vec4(aPosition,1.0);}";
- const char*fs="#version 300 es\nprecision mediump float;in vec3 vColor;in vec3 vWorld;uniform vec3 uEye;uniform vec3 uFogColor;out vec4 fragColor;void main(){vec3 dx=dFdx(vWorld);vec3 dy=dFdy(vWorld);vec3 normal=normalize(cross(dx,dy));float diffuse=max(dot(normal,normalize(vec3(-0.42,0.82,0.36))),0.0);float lighting=0.72+0.28*diffuse;vec3 litColor=vColor*lighting;float fog=smoothstep(52.0,118.0,length(vWorld-uEye));fragColor=vec4(mix(litColor,uFogColor,fog),1.0);}";
+ const char*vs="#version 300 es\nin vec3 aPosition;in vec3 aColor;in vec3 aNormal;in vec3 aSurface;uniform mat4 uMvp;out vec3 vColor;out vec3 vWorld;out vec3 vNormal;out vec3 vSurface;void main(){vColor=aColor;vWorld=aPosition;vNormal=aNormal;vSurface=aSurface;gl_Position=uMvp*vec4(aPosition,1.0);}";
+ const char*fs="#version 300 es\nprecision highp float;in vec3 vColor;in vec3 vWorld;in vec3 vNormal;in vec3 vSurface;uniform vec3 uEye;uniform vec3 uFogColor;out vec4 fragColor;const float PI=3.14159265359;float D(float nh,float r){float a=r*r,a2=a*a,d=nh*nh*(a2-1.0)+1.0;return a2/max(PI*d*d,0.0001);}float G(float n,float r){float k=(r+1.0);k=k*k/8.0;return n/max(n*(1.0-k)+k,0.0001);}void main(){vec3 n=normalize(vNormal),l=normalize(vec3(-0.42,0.82,0.36)),v=normalize(uEye-vWorld),h=normalize(v+l);float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001),nh=max(dot(n,h),0.0),vh=max(dot(v,h),0.0);float r=clamp(vSurface.x,0.04,1.0),m=clamp(vSurface.y,0.0,1.0),ao=clamp(vSurface.z,0.0,1.0);vec3 f0=mix(vec3(0.04),vColor,m),f=f0+(1.0-f0)*pow(1.0-vh,5.0);vec3 spec=D(nh,r)*G(nv,r)*G(max(nl,0.001),r)*f/max(4.0*nv*max(nl,0.001),0.001);vec3 diff=(1.0-f)*(1.0-m)*vColor/PI;vec3 color=(diff+spec)*nl+vColor*(0.20*ao);float fog=smoothstep(52.0,118.0,length(vWorld-uEye));color=mix(color,uFogColor,fog);color=color/(color+vec3(1.0));color=pow(max(color,vec3(0.0)),vec3(1.0/2.2));fragColor=vec4(color,1.0);}";
  GLuint v=shader(GL_VERTEX_SHADER,vs),f=shader(GL_FRAGMENT_SHADER,fs);if(!v||!f)return false;
  program=glCreateProgram();glAttachShader(program,v);glAttachShader(program,f);glBindAttribLocation(program,0,"aPosition");glBindAttribLocation(program,1,"aColor");glLinkProgram(program);glDeleteShader(v);glDeleteShader(f);
  GLint ok=0;glGetProgramiv(program,GL_LINK_STATUS,&ok);if(!ok){glDeleteProgram(program);program=0;return false;}
- mvpLoc=glGetUniformLocation(program,"uMvp");eyeLoc=glGetUniformLocation(program,"uEye");fogLoc=glGetUniformLocation(program,"uFogColor");buffer=0;terrainBuffer=0;landmarkBuffer=0;glGenBuffers(1,&buffer);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);return buffer!=0;
+ mvpLoc=glGetUniformLocation(program,"uMvp");eyeLoc=glGetUniformLocation(program,"uEye");fogLoc=glGetUniformLocation(program,"uFogColor");buffer=0;terrainBuffer=0;landmarkBuffer=0;glGenBuffers(1,&buffer);glGenVertexArrays(1,&vertexArray);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);return buffer!=0&&vertexArray!=0;
 }
-void quad(std::vector<Vertex>&o,V3 a,V3 b,V3 c,V3 d,float r,float g,float bl){
- Vertex v[]={{a.x,a.y,a.z,r,g,bl},{b.x,b.y,b.z,r,g,bl},{c.x,c.y,c.z,r,g,bl},{a.x,a.y,a.z,r,g,bl},{c.x,c.y,c.z,r,g,bl},{d.x,d.y,d.z,r,g,bl}};
+void quad(std::vector<Vertex>&o,V3 a,V3 b,V3 c,V3 d,float r,float g,float bl,float roughness=.82F,float metallic=0.0F,float ao=1.0F){
+ const V3 n=norm(cross(sub(b,a),sub(c,a)));
+ auto vertex=[&](V3 p){return Vertex{p.x,p.y,p.z,r,g,bl,n.x,n.y,n.z,roughness,metallic,ao};};
+ Vertex v[]={vertex(a),vertex(b),vertex(c),vertex(a),vertex(c),vertex(d)};
  o.insert(o.end(),std::begin(v),std::end(v));
 }
-void cube(std::vector<Vertex>&o,float x,float y,float z,float h,float r,float g,float b){
+void cube(std::vector<Vertex>&o,float x,float y,float z,float h,float r,float g,float b,float roughness=.82F,float metallic=0.0F,float ao=1.0F){
  V3 a{x-h,y-h,z-h},bb{x-h,y-h,z+h},c{x-h,y+h,z-h},d{x-h,y+h,z+h};
  V3 e{x+h,y-h,z-h},f{x+h,y-h,z+h},gg{x+h,y+h,z-h},hh{x+h,y+h,z+h};
- quad(o,bb,f,hh,d,r*.82F,g*.82F,b*.82F);quad(o,e,a,c,gg,r*.55F,g*.55F,b*.55F);
- quad(o,a,bb,d,c,r*.72F,g*.72F,b*.72F);quad(o,f,e,gg,hh,r*.62F,g*.62F,b*.62F);
- quad(o,c,d,hh,gg,r,g,b);quad(o,a,e,f,bb,r*.42F,g*.42F,b*.42F);
+ quad(o,bb,f,hh,d,r,g,b,roughness,metallic,ao);quad(o,e,a,c,gg,r,g,b,roughness,metallic,ao);
+ quad(o,a,bb,d,c,r,g,b,roughness,metallic,ao);quad(o,f,e,gg,hh,r,g,b,roughness,metallic,ao);
+ quad(o,c,d,hh,gg,r,g,b,roughness,metallic,ao);quad(o,a,e,f,bb,r,g,b,roughness,metallic,ao);
 }
 void orientedCube(std::vector<Vertex>&out,float x,float y,float z,float h,float r,float g,float b,float angle,float rootX,float rootZ){
  std::vector<Vertex>part;part.reserve(36);cube(part,x,y,z,h,r,g,b);
@@ -83,11 +86,13 @@ void orientedCube(std::vector<Vertex>&out,float x,float y,float z,float h,float 
 }
 void bindAndDraw(GLuint handle,GLsizei count,const std::array<float,16>&m){
  if(!handle||count<=0)return;
- glUseProgram(program);glUniformMatrix4fv(mvpLoc,1,GL_FALSE,m.data());glUniform3f(eyeLoc,renderEye.x,renderEye.y,renderEye.z);glUniform3f(fogLoc,.43F,.64F,.76F);glBindBuffer(GL_ARRAY_BUFFER,handle);
- glEnableVertexAttribArray(0);glEnableVertexAttribArray(1);
+ glUseProgram(program);glUniformMatrix4fv(mvpLoc,1,GL_FALSE,m.data());glUniform3f(eyeLoc,renderEye.x,renderEye.y,renderEye.z);glUniform3f(fogLoc,.43F,.64F,.76F);glBindVertexArray(vertexArray);glBindBuffer(GL_ARRAY_BUFFER,handle);
+ glEnableVertexAttribArray(0);glEnableVertexAttribArray(1);glEnableVertexAttribArray(2);glEnableVertexAttribArray(3);
  glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(Vertex),nullptr);
  glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,sizeof(Vertex),reinterpret_cast<void*>(sizeof(float)*3));
- glDrawArrays(GL_TRIANGLES,0,count);glDisableVertexAttribArray(0);glDisableVertexAttribArray(1);
+ glVertexAttribPointer(2,3,GL_FLOAT,GL_FALSE,sizeof(Vertex),reinterpret_cast<void*>(sizeof(float)*6));
+ glVertexAttribPointer(3,3,GL_FLOAT,GL_FALSE,sizeof(Vertex),reinterpret_cast<void*>(sizeof(float)*9));
+ glDrawArrays(GL_TRIANGLES,0,count);glDisableVertexAttribArray(0);glDisableVertexAttribArray(1);glDisableVertexAttribArray(2);glDisableVertexAttribArray(3);glBindVertexArray(0);
 }
 void uploadStatic(GLuint&handle,const std::vector<Vertex>&vertices,GLsizei&count){
  if(vertices.empty())return;
@@ -273,9 +278,10 @@ void render_android_frame() noexcept {
  for(const auto&b:blocks){
   const float dx=float(b.x)-player.x,dz=float(b.z)-player.z;
   if(dx*dx+dz*dz>6400.0F)continue;
-  const float colors[5][3]={{.22F,.58F,.91F},{.95F,.34F,.24F},{.98F,.72F,.22F},{.28F,.78F,.48F},{.68F,.43F,.92F}};
-  const auto&color=colors[std::clamp(b.material,0,4)];
-  cube(world,float(b.x),terrain(float(b.x),float(b.z))+.5F+float(b.y-1),float(b.z),.5F,color[0],color[1],color[2]);
+  const auto&material=BlockMaterialLibrary::get(b.material);
+  cube(world,float(b.x),terrain(float(b.x),float(b.z))+.5F+float(b.y-1),float(b.z),.5F,
+       material.base_color[0],material.base_color[1],material.base_color[2],
+       material.roughness,material.metallic,material.ambient_occlusion);
  }
  drawDynamic(world,m);
 }
