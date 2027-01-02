@@ -20,8 +20,8 @@ namespace gamelan {
 namespace {
 struct V3 { float x, y, z; };
 struct Vertex { float x, y, z, r, g, b, nx, ny, nz, roughness, metallic, ao; };
-GLuint program = 0, buffer = 0, terrainBuffer = 0, landmarkBuffer = 0, blocksBuffer = 0, shadowBuffer = 0, vertexArray = 0;
-GLsizei terrainVertexCount = 0, landmarkVertexCount = 0, blocksVertexCount = 0, shadowVertexCount = 0;
+GLuint program = 0, buffer = 0, terrainBuffer = 0, waterBuffer = 0, landmarkBuffer = 0, blocksBuffer = 0, shadowBuffer = 0, vertexArray = 0;
+GLsizei terrainVertexCount = 0, waterVertexCount = 0, landmarkVertexCount = 0, blocksVertexCount = 0, shadowVertexCount = 0;
 std::uint64_t uploadedBlocksRevision = UINT64_MAX;
 float lastShadowPhase = -1.0F;
 std::vector<Vertex> blockMeshCache, blockShadowMesh;
@@ -228,7 +228,14 @@ void buildStreamedWorld(){
  for(int level=0;level<4;++level)cube(landmarkMesh,0,spawnGround+.55F+float(level)*.72F,0,.52F,.28F,.42F,.62F);
  cube(landmarkMesh,0,spawnGround+3.65F,0,.68F,.92F,.62F,.22F);
  for(int side=-1;side<=1;side+=2){const float x=float(side)*7.0F,z=4.0F;cube(landmarkMesh,x,spawnGround+.72F,z,.62F,.72F,.36F,.18F);cube(landmarkMesh,x,spawnGround+1.48F,z,.70F,.92F,.76F,.28F);cube(landmarkMesh,x,spawnGround+2.08F,z,.76F,.30F,.16F,.12F);}
- uploadStatic(terrainBuffer,terrainMesh,terrainVertexCount);uploadStatic(landmarkBuffer,landmarkMesh,landmarkVertexCount);
+ uploadStatic(terrainBuffer,terrainMesh,terrainVertexCount);
+ std::vector<Vertex> water;water.reserve(6);
+ constexpr float waterLevel=-.35F,waterExtent=110.0F;
+ quad(water,{-waterExtent,waterLevel,-waterExtent},{-waterExtent,waterLevel,waterExtent},
+      {waterExtent,waterLevel,waterExtent},{waterExtent,waterLevel,-waterExtent},
+      .045F,.17F,.20F,.18F,.15F,.82F);
+ uploadStatic(waterBuffer,water,waterVertexCount);
+ uploadStatic(landmarkBuffer,landmarkMesh,landmarkVertexCount);
 }
 bool touchingLadder(){
  for(const auto&entry:blocks.entries()){
@@ -507,6 +514,7 @@ void render_android_frame() noexcept {
   ellipsoid(world,local(.078F,1.685F,-.184F),{.025F,.032F,.018F},.075F,.10F,.13F,.35F,0.0F);
  }
  bindAndDraw(terrainBuffer,terrainVertexCount,m);
+ bindAndDraw(waterBuffer,waterVertexCount,m);
  bindAndDraw(landmarkBuffer,landmarkVertexCount,m);
  drawDynamic(world,m);
  rebuildBlockMeshIfNeeded();
