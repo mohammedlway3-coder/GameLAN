@@ -201,17 +201,70 @@ void set_android_camera_zoom(float distance) noexcept {cameraDistance=std::clamp
 void jump_android_player() noexcept {if(grounded){verticalVelocity=7.2F;grounded=false;}}
 void set_android_block_material(int material) noexcept {selectedMaterial=std::clamp(material,-1,4);}
 void tap_build_world(bool remove) noexcept {
- V3 f{std::sin(yaw),0,-std::cos(yaw)};
- int x=int(std::round(player.x+f.x*3.0F)),z=int(std::round(player.z+f.z*3.0F));
- const auto* top=blocks.highest_at(x,z);
- if(remove){if(top)blocks.erase(x,top->y,z);return;}
- if(selectedMaterial<0)return;
- int y=top?top->y+1:1;
- if(y>=16||blocks.size()>=1500)return;
- const float candidateBottom=terrain(float(x),float(z))+float(y-1);
+ // The screen reticle is the center of the camera view. Cast from the active
+ // camera through that reticle and stop at the first voxel/ground surface.
+ V3 eye=cameraPosition;
+ V3 direction;
+ if(firstPerson){
+  direction={std::sin(cameraYaw)*std::cos(cameraPitch),
+             std::sin(cameraPitch),
+             -std::cos(cameraYaw)*std::cos(cameraPitch)};
+  eye=add(player,{0,1.62F,0});
+ }else{
+  V3 target=add(player,{0,1.18F,0});
+  direction=norm(sub(target,eye));
+ }
+ direction=norm(direction);
+ constexpr float maxReach=12.0F;
+ constexpr float rayStep=.025F;
+ int previousX=0,previousY=0,previousZ=0;
+ bool havePrevious=false;
+ bool found=false;
+ int hitX=0,hitY=0,hitZ=0;
+ int placeX=0,placeY=0,placeZ=0;
+ for(float distance=rayStep;distance<=maxReach;distance+=rayStep){
+  const V3 point=add(eye,scale(direction,distance));
+  // Enforce the radius from the player as well as the ray's 12-block length.
+  const V3 fromPlayer=sub(point,player);
+  if(dot(fromPlayer,fromPlayer)>maxReach*maxReach)break;
+  const int x=int(std::floor(point.x+.5F));
+  const int z=int(std::floor(point.z+.5F));
+  const float ground=terrain(float(x),float(z));
+  const int y=int(std::floor(point.y-ground))+1;
+  if(y<1||y>15)continue;
+  const auto* block=blocks.find(x,y,z);
+  if(block){
+   hitX=x;hitY=y;hitZ=z;
+   if(havePrevious){placeX=previousX;placeY=previousY;placeZ=previousZ;}
+   else {placeX=x;placeY=y+1;placeZ=z;}
+   found=true;
+   break;
+  }
+  // The terrain is also a valid placement surface. The first cell above it
+  // is the only valid voxel to place when the reticle reaches bare ground.
+  if(point.y<=ground+.04F){
+   placeX=x;placeY=1;placeZ=z;
+   found=true;
+   break;
+  }
+  previousX=x;previousY=y;previousZ=z;havePrevious=true;
+ }
+ if(!found)return;
+ if(remove){
+  if(blocks.find(hitX,hitY,hitZ))blocks.erase(hitX,hitY,hitZ);
+  return;
+ }
+ if(selectedMaterial<0||placeY<1||placeY>15||blocks.size()>=1500)return;
+ if(blocks.find(placeX,placeY,placeZ))return;
+ const float candidateBottom=terrain(float(placeX),float(placeZ))+float(placeY-1);
  const float candidateTop=candidateBottom+1.0F;
- const bool intersectsPlayer=std::abs(player.x-float(x))<.82F&&std::abs(player.z-float(z))<.82F&&player.y+1.78F>candidateBottom+.015F&&player.y<candidateTop-.015F;
- if(!intersectsPlayer)blocks.insert({x,y,z,selectedMaterial});
+ const bool intersectsPlayer=
+  std::abs(player.x-float(placeX))<.82F&&
+  std::abs(player.z-float(placeZ))<.82F&&
+  player.y+1.78F>candidateBottom+.015F&&
+  player.y<candidateTop-.015F;
+ if(intersectsPlayer)return;
+ blocks.insert({placeX,placeY,placeZ,selectedMaterial});
 }
 std::string save_android_world() {
  std::ostringstream out;
