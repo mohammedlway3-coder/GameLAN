@@ -64,7 +64,7 @@ class MainActivity : Activity() {
         }
         panel.addView(hint)
         root.addView(panel, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
-        val dots = button("⋮").apply { textSize = 28f; setOnClickListener { showSettings(it) } }
+        val dots = button("SETTINGS").apply { textSize = 11f; setOnClickListener { showSettings(it) } }
         root.addView(dots, FrameLayout.LayoutParams(58, 58, Gravity.TOP or Gravity.END).apply { setMargins(0, 18, 16, 0) })
         val footer = label("NATIVE WORLD BUILDING • EARLY ACCESS", 10, Color.rgb(103, 122, 149)).apply { gravity = Gravity.CENTER }
         root.addView(footer, FrameLayout.LayoutParams(-1, 30, Gravity.BOTTOM))
@@ -97,7 +97,7 @@ class MainActivity : Activity() {
         root.addView(stick, FrameLayout.LayoutParams(154, 154, Gravity.BOTTOM or Gravity.START).apply { setMargins(18, 0, 0, 24) })
 
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END; setPadding(8, 12, 12, 8) }
-        top.addView(button("⋮").apply { setOnClickListener { showSettings(it) } }, LinearLayout.LayoutParams(52, 48))
+        top.addView(button("MENU").apply { textSize = 11f; setOnClickListener { showSettings(it) } }, LinearLayout.LayoutParams(78, 48))
         root.addView(top, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
 
         val mode = button("3RD PERSON").apply { textSize = 11f; setOnClickListener {
@@ -107,7 +107,7 @@ class MainActivity : Activity() {
         } }
         root.addView(mode, FrameLayout.LayoutParams(118, 46, Gravity.TOP or Gravity.START).apply { setMargins(12, 14, 0, 0) })
 
-        val remove = button("− REMOVE").apply { textSize = 11f; background = rounded(Color.rgb(154, 65, 65), 12); setOnClickListener { renderer.removeBlock() } }
+        val remove = button("REMOVE BLOCK").apply { textSize = 11f; background = rounded(Color.rgb(154, 65, 65), 12); setOnClickListener { renderer.removeBlock() } }
         root.addView(remove, FrameLayout.LayoutParams(104, 44, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, 16, 28) })
         val jump = button("↑ JUMP").apply { textSize = 12f; background = rounded(Color.rgb(45, 135, 100), 12); setOnClickListener { renderer.jump() } }
         root.addView(jump, FrameLayout.LayoutParams(92, 46, Gravity.TOP or Gravity.END).apply { setMargins(0, 76, 16, 0) })
@@ -127,6 +127,13 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(0, 38, 1f).apply { setMargins(2, 0, 2, 0) })
         }
         root.addView(palette, FrameLayout.LayoutParams(250, 48, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { setMargins(0, 0, 0, 26) })
+        root.addView(label("BLOCK TYPE • TAP WORLD TO PLACE", 9, Color.rgb(220, 232, 248)).apply {
+            gravity = Gravity.CENTER; setBackgroundColor(Color.argb(150, 8, 13, 24))
+        }, FrameLayout.LayoutParams(250, 22, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { setMargins(0, 0, 0, 76) })
+        root.addView(label("MOVE", 9, Color.WHITE).apply {
+            gravity = Gravity.CENTER; setBackgroundColor(Color.argb(125, 8, 13, 24))
+        }, FrameLayout.LayoutParams(70, 20, Gravity.BOTTOM or Gravity.START).apply { setMargins(60, 0, 0, 178) })
+        root.addView(AimReticle(this), FrameLayout.LayoutParams(34, 34, Gravity.CENTER))
 
         val back = button("HOME").apply { textSize = 11f; setOnClickListener { surface?.onPause(); surface = null; showHome() } }
         root.addView(back, FrameLayout.LayoutParams(78, 42, Gravity.TOP or Gravity.START).apply { setMargins(12, 68, 0, 0) })
@@ -260,5 +267,28 @@ private class VirtualJoystick(context: Context, private val changed: (Float, Flo
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { xValue = 0f; yValue = 0f; changed(0f, 0f); invalidate(); return true }
         }
         return true
+    }
+}
+
+private class AimReticle(context: Context) : View(context) {
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 2f
+    }
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        super.onDraw(canvas)
+        val cx = width / 2f
+        val cy = height / 2f
+        paint.color = Color.argb(190, 8, 13, 24)
+        paint.strokeWidth = 5f
+        canvas.drawCircle(cx, cy, 7f, paint)
+        paint.color = Color.WHITE
+        paint.strokeWidth = 1.8f
+        canvas.drawCircle(cx, cy, 7f, paint)
+        canvas.drawLine(cx - 15f, cy, cx - 9f, cy, paint)
+        canvas.drawLine(cx + 9f, cy, cx + 15f, cy, paint)
+        canvas.drawLine(cx, cy - 15f, cx, cy - 9f, paint)
+        canvas.drawLine(cx, cy + 9f, cx, cy + 15f, paint)
     }
 }
