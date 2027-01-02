@@ -49,6 +49,7 @@ EngineRuntime simulationClock{60.0, 0.25, 5};
 bool firstPerson = false;
 int streamedChunkX=INT32_MIN,streamedChunkZ=INT32_MIN;
 constexpr float pi = 3.14159265358979323846F;
+float terrain(float x,float z);
 V3 add(V3 a,V3 b){return {a.x+b.x,a.y+b.y,a.z+b.z};}
 V3 sub(V3 a,V3 b){return {a.x-b.x,a.y-b.y,a.z-b.z};}
 V3 scale(V3 a,float s){return {a.x*s,a.y*s,a.z*s};}
