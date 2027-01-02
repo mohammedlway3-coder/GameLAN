@@ -93,6 +93,32 @@ void orientedCube(std::vector<Vertex>&out,float x,float y,float z,float h,float 
  for(auto&v:part){const float dx=v.x-rootX,dz=v.z-rootZ;v.x=rootX+dx*c+dz*sn;v.z=rootZ-dx*sn+dz*c;}
  out.insert(out.end(),part.begin(),part.end());
 }
+void ellipsoid(std::vector<Vertex>&out,V3 center,V3 radii,float r,float g,float b,float roughness=.72F,float angle=0.0F){
+ constexpr int rings=10,sectors=16;
+ const float ca=std::cos(angle),sa=std::sin(angle);
+ auto point=[&](float latitude,float longitude){
+  const float cl=std::cos(latitude),sl=std::sin(latitude),co=std::cos(longitude),so=std::sin(longitude);
+  V3 local{radii.x*cl*co,radii.y*sl,radii.z*cl*so};
+  return V3{center.x+local.x*ca+local.z*sa,center.y,center.z-local.x*sa+local.z*ca};
+ };
+ auto normal=[&](float latitude,float longitude){
+  const float cl=std::cos(latitude),sl=std::sin(latitude),co=std::cos(longitude),so=std::sin(longitude);
+  V3 n=norm({cl*co/radii.x,sl/radii.y,cl*so/radii.z});
+  return V3{n.x*ca+n.z*sa,n.y,-n.x*sa+n.z*ca};
+ };
+ for(int ring=0;ring<rings;++ring){
+  const float a0=-pi*.5F+pi*float(ring)/float(rings),a1=-pi*.5F+pi*float(ring+1)/float(rings);
+  for(int sector=0;sector<sectors;++sector){
+   const float b0=2*pi*float(sector)/float(sectors),b1=2*pi*float(sector+1)/float(sectors);
+   V3 p[4]={point(a0,b0),point(a0,b1),point(a1,b1),point(a1,b0)};
+   float uv[4][2]={{a0,b0},{a0,b1},{a1,b1},{a1,b0}};
+   Vertex v[4];
+   for(int i=0;i<4;++i){V3 n=normal(uv[i][0],uv[i][1]);v[i]={p[i].x,p[i].y,p[i].z,r,g,b,n.x,n.y,n.z,roughness,0.0F,.96F};}
+   const Vertex tri[6]={v[0],v[2],v[1],v[0],v[3],v[2]};
+   out.insert(out.end(),std::begin(tri),std::end(tri));
+  }
+ }
+}
 void bindAndDraw(GLuint handle,GLsizei count,const std::array<float,16>&m){
  if(!handle||count<=0)return;
  glUseProgram(program);glUniformMatrix4fv(mvpLoc,1,GL_FALSE,m.data());glUniform3f(eyeLoc,renderEye.x,renderEye.y,renderEye.z);const float sunWave=std::sin(dayPhase*2.0F*pi),daylight=std::clamp(.5F+.5F*sunWave,0.0F,1.0F);const V3 sun=norm({-.42F,std::max(.10F,sunWave),.36F});glUniform3f(sunDirectionLoc,sun.x,sun.y,sun.z);glUniform3f(sunColorLoc,1.05F+.30F*daylight,.52F+.43F*daylight,.30F+.55F*daylight);glUniform3f(ambientColorLoc,.055F+.13F*daylight,.075F+.15F*daylight,.12F+.18F*daylight);glUniform3f(fogLoc,.025F+.38F*daylight,.045F+.48F*daylight,.10F+.58F*daylight);glBindVertexArray(vertexArray);glBindBuffer(GL_ARRAY_BUFFER,handle);
@@ -372,18 +398,28 @@ void render_android_frame() noexcept {
  // Static terrain and landmark meshes are generated once at renderer startup.
  // Player body is visible in third person; first person places the camera at eye height.
  if(!firstPerson){
-  const float stride=std::sin(characterWalkPhase)*.16F;
-  const float bob=std::abs(std::sin(characterWalkPhase))*.035F;
+  const float stride=std::sin(characterWalkPhase)*.12F;
+  const float bob=std::abs(std::sin(characterWalkPhase))*.025F;
   const float bodyY=player.y+bob;
-  // A readable humanoid silhouette: legs, torso, arms, neck and head.
-  orientedCube(world,player.x-.16F,bodyY+.34F+stride,player.z,.16F,.16F,.22F,.34F,playerFacing,player.x,player.z);
-  orientedCube(world,player.x+.16F,bodyY+.34F-stride,player.z,.16F,.16F,.22F,.34F,playerFacing,player.x,player.z);
-  orientedCube(world,player.x,bodyY+.94F,player.z,.30F,.18F,.43F,.78F,playerFacing,player.x,player.z);
-  orientedCube(world,player.x-.39F,bodyY+.91F-stride*.35F,player.z,.12F,.88F,.62F,.42F,playerFacing,player.x,player.z);
-  orientedCube(world,player.x+.39F,bodyY+.91F+stride*.35F,player.z,.12F,.88F,.62F,.42F,playerFacing,player.x,player.z);
-  orientedCube(world,player.x,bodyY+1.30F,player.z,.10F,.78F,.48F,.31F,playerFacing,player.x,player.z);
-  orientedCube(world,player.x,bodyY+1.62F,player.z,.23F,.91F,.72F,.55F,playerFacing,player.x,player.z);
-  orientedCube(world,player.x,bodyY+1.82F,player.z-.035F,.12F,.20F,.13F,.10F,playerFacing,player.x,player.z);
+  const float sn=std::sin(playerFacing),cs=std::cos(playerFacing);
+  auto local=[&](float x,float y,float z){return V3{player.x+x*cs+z*sn,bodyY+y,player.z-x*sn+z*cs};};
+  // Rounded, proportioned avatar: boots, trousers, jacket, sleeves, hands and a detailed head.
+  ellipsoid(world,local(-.135F,.19F+stride,.015F),{.105F,.20F,.12F},.16F,.19F,.25F,.88F,playerFacing);
+  ellipsoid(world,local(.135F,.19F-stride,.015F),{.105F,.20F,.12F},.16F,.19F,.25F,.88F,playerFacing);
+  ellipsoid(world,local(-.135F,.075F+stride,.035F),{.115F,.075F,.16F},.12F,.13F,.17F,.9F,playerFacing);
+  ellipsoid(world,local(.135F,.075F-stride,.035F),{.115F,.075F,.16F},.12F,.13F,.17F,.9F,playerFacing);
+  ellipsoid(world,local(0,.91F,0),{.31F,.43F,.19F},.12F,.34F,.58F,.78F,playerFacing);
+  ellipsoid(world,local(0,1.24F,-.005F),{.27F,.13F,.185F},.10F,.27F,.47F,.75F,playerFacing);
+  ellipsoid(world,local(-.365F,.99F-stride*.30F,0),{.125F,.34F,.13F},.78F,.48F,.29F,.78F,playerFacing);
+  ellipsoid(world,local(.365F,.99F+stride*.30F,0),{.125F,.34F,.13F},.78F,.48F,.29F,.78F,playerFacing);
+  ellipsoid(world,local(-.385F,.62F-stride*.30F,-.005F),{.105F,.12F,.11F},.78F,.48F,.29F,.8F,playerFacing);
+  ellipsoid(world,local(.385F,.62F+stride*.30F,-.005F),{.105F,.12F,.11F},.78F,.48F,.29F,.8F,playerFacing);
+  ellipsoid(world,local(0,1.38F,0),{.105F,.13F,.105F},.64F,.39F,.27F,.8F,playerFacing);
+  ellipsoid(world,local(0,1.66F,0),{.225F,.255F,.205F},.88F,.67F,.49F,.72F,playerFacing);
+  // Hair and small front-facing eyes give the avatar a readable direction at gameplay distance.
+  ellipsoid(world,local(0,1.835F,-.012F),{.225F,.105F,.205F},.20F,.13F,.09F,.92F,playerFacing);
+  ellipsoid(world,local(-.078F,1.685F,-.184F),{.025F,.032F,.018F},.075F,.10F,.13F,.35F,playerFacing);
+  ellipsoid(world,local(.078F,1.685F,-.184F),{.025F,.032F,.018F},.075F,.10F,.13F,.35F,playerFacing);
  }
  bindAndDraw(terrainBuffer,terrainVertexCount,m);
  bindAndDraw(landmarkBuffer,landmarkVertexCount,m);
