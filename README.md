@@ -20,3 +20,5 @@ Tagged releases use one permanent signing key. Configure this single GitHub Acti
 The JSON contains the Base64 keystore and its signing credentials. Keep both the JSON file and the original keystore backup private and safe. Never commit either file to GitHub or share them publicly.
 
 The first signed release requires a one-time uninstall/reinstall if you installed an earlier CI debug build. Later releases keep the same signing identity and update in place.
+
+<!-- Release pipeline trigger: v0.3.0 -->
