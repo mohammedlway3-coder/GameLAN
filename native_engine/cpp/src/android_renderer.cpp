@@ -358,7 +358,8 @@ void jump_android_player() noexcept {
  }
  verticalVelocity=7.2F;grounded=false;
 }
-void set_android_block_material(int material) noexcept {selectedMaterial=std::clamp(material,-1,4);}\nvoid set_android_block_shape(int shape) noexcept {selectedShape=std::clamp(shape,0,5);}
+void set_android_block_material(int material) noexcept {selectedMaterial=std::clamp(material,-1,4);}
+void set_android_block_shape(int shape) noexcept {selectedShape=std::clamp(shape,0,5);}
 void tap_build_world(bool remove) noexcept {
  V3 eye=cameraPosition;V3 direction;
  if(firstPerson){direction={std::sin(cameraYaw)*std::cos(cameraPitch),std::sin(cameraPitch),-std::cos(cameraYaw)*std::cos(cameraPitch)};eye=add(player,{0,1.62F,0});}
