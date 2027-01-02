@@ -1,6 +1,7 @@
 #include <GLES3/gl3.h>
 #include "gamelan/engine_runtime.hpp"
 #include "gamelan/material.hpp"
+#include "gamelan/voxel_world.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -15,14 +16,13 @@ namespace gamelan {
 namespace {
 struct V3 { float x, y, z; };
 struct Vertex { float x, y, z, r, g, b, nx, ny, nz, roughness, metallic, ao; };
-struct Block { int x, y, z, material; };
 GLuint program = 0, buffer = 0, terrainBuffer = 0, landmarkBuffer = 0, vertexArray = 0;
 GLsizei terrainVertexCount = 0, landmarkVertexCount = 0;
 GLint mvpLoc = -1, eyeLoc = -1, fogLoc = -1;
 V3 renderEye{0,0,0};
 float dayPhase = .22F;
 int width = 1, height = 1;
-std::vector<Block> blocks;
+VoxelWorld blocks;
 std::vector<Vertex> terrainMesh, landmarkMesh;
 V3 player{0, 0, 0};
 V3 horizontalVelocity{0, 0, 0};
@@ -173,11 +173,11 @@ void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds
   horizontalVelocity=add(horizontalVelocity,scale(sub(targetVelocity,horizontalVelocity),blend));
   const float nextX=player.x+horizontalVelocity.x*fixedDt;
   bool blockedX=false;
-  for(const auto&block:blocks)if(overlapsBlock(nextX,player.y,player.z,block)){blockedX=true;break;}
+  for(const auto&entry:blocks.entries())if(overlapsBlock(nextX,player.y,player.z,entry.second)){blockedX=true;break;}
   if(!blockedX)player.x=nextX;else horizontalVelocity.x=0;
   const float nextZ=player.z+horizontalVelocity.z*fixedDt;
   bool blockedZ=false;
-  for(const auto&block:blocks)if(overlapsBlock(player.x,player.y,nextZ,block)){blockedZ=true;break;}
+  for(const auto&entry:blocks.entries())if(overlapsBlock(player.x,player.y,nextZ,entry.second)){blockedZ=true;break;}
   if(!blockedZ)player.z=nextZ;else horizontalVelocity.z=0;
   float floor=terrain(player.x,player.z);
   verticalVelocity-=19.0F*fixedDt;
@@ -199,20 +199,20 @@ void set_android_block_material(int material) noexcept {selectedMaterial=std::cl
 void tap_build_world(bool remove) noexcept {
  V3 f{std::sin(yaw),0,-std::cos(yaw)};
  int x=int(std::round(player.x+f.x*3.0F)),z=int(std::round(player.z+f.z*3.0F));
- auto top=blocks.end();for(auto it=blocks.begin();it!=blocks.end();++it)if(it->x==x&&it->z==z&&(top==blocks.end()||it->y>top->y))top=it;
- if(remove){if(top!=blocks.end())blocks.erase(top);return;}
+ const auto* top=blocks.highest_at(x,z);
+ if(remove){if(top)blocks.erase(x,top->y,z);return;}
  if(selectedMaterial<0)return;
- int y=top==blocks.end()?1:top->y+1;
+ int y=top?top->y+1:1;
  if(y>=16||blocks.size()>=1500)return;
  const float candidateBottom=terrain(float(x),float(z))+float(y-1);
  const float candidateTop=candidateBottom+1.0F;
  const bool intersectsPlayer=std::abs(player.x-float(x))<.82F&&std::abs(player.z-float(z))<.82F&&player.y+1.78F>candidateBottom+.015F&&player.y<candidateTop-.015F;
- if(!intersectsPlayer)blocks.push_back({x,y,z,selectedMaterial});
+ if(!intersectsPlayer)blocks.insert({x,y,z,selectedMaterial});
 }
 std::string save_android_world() {
  std::ostringstream out;
  out<<std::fixed<<std::setprecision(5)<<"GLW1 "<<player.x<<' '<<player.y<<' '<<player.z<<' '<<yaw<<' '<<pitch<<' '<<cameraDistance<<' '<<firstPerson<<' '<<blocks.size()<<'\n';
- for(const auto&b:blocks)out<<b.x<<' '<<b.y<<' '<<b.z<<' '<<b.material<<'\n';
+ for(const auto&entry:blocks.entries()){const auto&b=entry.second;out<<b.x<<' '<<b.y<<' '<<b.z<<' '<<b.material<<'\n';}
  return out.str();
 }
 bool load_android_world(const std::string&data) noexcept {
@@ -220,8 +220,8 @@ bool load_android_world(const std::string&data) noexcept {
   std::istringstream in(data);std::string magic;float px,py,pz,loadedYaw,loadedPitch,loadedZoom;bool loadedFirst=false;std::size_t count=0;
   if(!(in>>magic>>px>>py>>pz>>loadedYaw>>loadedPitch>>loadedZoom>>loadedFirst>>count)||magic!="GLW1"||count>1500)return false;
   if(!std::isfinite(px)||!std::isfinite(py)||!std::isfinite(pz)||!std::isfinite(loadedYaw)||!std::isfinite(loadedPitch)||!std::isfinite(loadedZoom))return false;
-  std::vector<Block> restored;restored.reserve(count);
-  for(std::size_t i=0;i<count;++i){Block b{};if(!(in>>b.x>>b.y>>b.z>>b.material))return false;if(std::abs(b.x)>100000||std::abs(b.z)>100000||b.y<1||b.y>15||b.material<0||b.material>4)return false;restored.push_back(b);}
+  VoxelWorld restored;restored.reserve(count);
+  for(std::size_t i=0;i<count;++i){Block b{};if(!(in>>b.x>>b.y>>b.z>>b.material))return false;if(std::abs(b.x)>100000||std::abs(b.z)>100000||b.y<1||b.y>15||b.material<0||b.material>4)return false;if(!restored.insert(b))return false;}
   std::string extra;if(in>>extra)return false;
   blocks=std::move(restored);player={px,py,pz};yaw=loadedYaw;pitch=std::clamp(loadedPitch,-1.05F,.78F);cameraDistance=std::clamp(loadedZoom,1.25F,18.0F);smoothedCameraDistance=cameraDistance;firstPerson=loadedFirst;horizontalVelocity={0,0,0};return true;
  }catch(...){return false;}
@@ -241,7 +241,7 @@ void render_android_frame() noexcept {
   for(int sample=1;sample<=28;++sample){
    const float t=float(sample)/28.0F;const V3 point=add(target,scale(boom,t));
    if(point.y<terrain(point.x,point.z)+.38F){desiredEye=add(target,scale(boom,std::max(.08F,t-.055F)));cameraBlocked=true;break;}
-   for(const auto&block:blocks){
+   for(const auto&entry:blocks.entries()){const auto&block=entry.second;
     if(std::abs(point.x-float(block.x))<.56F&&std::abs(point.z-float(block.z))<.56F){
      const float bottom=terrain(float(block.x),float(block.z))+float(block.y-1);
      if(point.y>bottom-.02F&&point.y<bottom+1.02F){cameraBlocked=true;break;}
@@ -275,7 +275,7 @@ void render_android_frame() noexcept {
  }
  bindAndDraw(terrainBuffer,terrainVertexCount,m);
  bindAndDraw(landmarkBuffer,landmarkVertexCount,m);
- for(const auto&b:blocks){
+ for(const auto&entry:blocks.entries()){const auto&b=entry.second;
   const float dx=float(b.x)-player.x,dz=float(b.z)-player.z;
   if(dx*dx+dz*dz>6400.0F)continue;
   const auto&material=BlockMaterialLibrary::get(b.material);
