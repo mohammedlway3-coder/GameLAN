@@ -19,10 +19,10 @@ namespace gamelan {
 namespace {
 struct V3 { float x, y, z; };
 struct Vertex { float x, y, z, r, g, b, nx, ny, nz, roughness, metallic, ao; };
-GLuint program = 0, buffer = 0, terrainBuffer = 0, landmarkBuffer = 0, blocksBuffer = 0, vertexArray = 0;
-GLsizei terrainVertexCount = 0, landmarkVertexCount = 0, blocksVertexCount = 0;
+GLuint program = 0, buffer = 0, terrainBuffer = 0, landmarkBuffer = 0, blocksBuffer = 0, shadowBuffer = 0, vertexArray = 0;
+GLsizei terrainVertexCount = 0, landmarkVertexCount = 0, blocksVertexCount = 0, shadowVertexCount = 0;
 std::uint64_t uploadedBlocksRevision = UINT64_MAX;
-std::vector<Vertex> blockMeshCache;
+std::vector<Vertex> blockMeshCache, blockShadowMesh;
 GLint mvpLoc = -1, eyeLoc = -1, fogLoc = -1, sunDirectionLoc = -1, sunColorLoc = -1, ambientColorLoc = -1, lightCountLoc = -1, lightsLoc = -1;
 V3 renderEye{0,0,0};
 float dayPhase = .22F;
@@ -76,7 +76,7 @@ bool init(){
  GLuint v=shader(GL_VERTEX_SHADER,vs),f=shader(GL_FRAGMENT_SHADER,fs);if(!v||!f)return false;
  program=glCreateProgram();glAttachShader(program,v);glAttachShader(program,f);glBindAttribLocation(program,0,"aPosition");glBindAttribLocation(program,1,"aColor");glLinkProgram(program);glDeleteShader(v);glDeleteShader(f);
  GLint ok=0;glGetProgramiv(program,GL_LINK_STATUS,&ok);if(!ok){glDeleteProgram(program);program=0;return false;}
- mvpLoc=glGetUniformLocation(program,"uMvp");eyeLoc=glGetUniformLocation(program,"uEye");fogLoc=glGetUniformLocation(program,"uFogColor");sunDirectionLoc=glGetUniformLocation(program,"uSunDirection");sunColorLoc=glGetUniformLocation(program,"uSunColor");ambientColorLoc=glGetUniformLocation(program,"uAmbientColor");lightCountLoc=glGetUniformLocation(program,"uLightCount");lightsLoc=glGetUniformLocation(program,"uLights");buffer=0;terrainBuffer=0;landmarkBuffer=0;blocksBuffer=0;glGenBuffers(1,&buffer);glGenBuffers(1,&blocksBuffer);glGenVertexArrays(1,&vertexArray);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);return buffer!=0&&blocksBuffer!=0&&vertexArray!=0;
+ mvpLoc=glGetUniformLocation(program,"uMvp");eyeLoc=glGetUniformLocation(program,"uEye");fogLoc=glGetUniformLocation(program,"uFogColor");sunDirectionLoc=glGetUniformLocation(program,"uSunDirection");sunColorLoc=glGetUniformLocation(program,"uSunColor");ambientColorLoc=glGetUniformLocation(program,"uAmbientColor");lightCountLoc=glGetUniformLocation(program,"uLightCount");lightsLoc=glGetUniformLocation(program,"uLights");buffer=0;terrainBuffer=0;landmarkBuffer=0;blocksBuffer=0;glGenBuffers(1,&buffer);glGenBuffers(1,&blocksBuffer);glGenBuffers(1,&shadowBuffer);glGenVertexArrays(1,&vertexArray);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);return buffer!=0&&blocksBuffer!=0&&shadowBuffer!=0&&vertexArray!=0;
 }
 void quad(std::vector<Vertex>&o,V3 a,V3 b,V3 c,V3 d,float r,float g,float bl,float roughness=.82F,float metallic=0.0F,float ao=1.0F){
  const V3 n=norm(cross(sub(b,a),sub(c,a)));
@@ -151,13 +151,13 @@ float terrain(float x,float z);
 void exposedVoxel(std::vector<Vertex>&,const VoxelWorld&,const VoxelBlock&);
 void rebuildBlockMeshIfNeeded(){
  const std::uint64_t revision=blocks.revision();if(uploadedBlocksRevision==revision)return;
- blockMeshCache.clear();blockMeshCache.reserve(36U*blocks.size());
- for(const auto&entry:blocks.entries())exposedVoxel(blockMeshCache,blocks,entry.second);
+ blockMeshCache.clear();blockShadowMesh.clear();blockMeshCache.reserve(72U*blocks.size());blockShadowMesh.reserve(6U*blocks.size());
+ const float sunHeight=std::sin(dayPhase*2.0F*pi);\n for(const auto&entry:blocks.entries()){const auto&b=entry.second;exposedVoxel(blockMeshCache,blocks,b);if(sunHeight>.08F&&b.shape!=4){const float h=std::max(0.0F,float(b.y)-.5F),shadowX=std::clamp(.42F*h/sunHeight,-3.0F,3.0F),shadowZ=std::clamp(-.36F*h/sunHeight,-3.0F,3.0F),gx=float(b.x),gz=float(b.z),gy=terrain(gx,gz)+.018F;quad(blockShadowMesh,{gx-.48F,gy,gz-.48F},{gx+.48F,gy,gz-.48F},{gx+shadowX+.48F,gy,gz+shadowZ+.48F},{gx+shadowX-.48F,gy,gz+shadowZ+.48F},.025F,.030F,.042F,.98F,0.0F,.22F);}}
  if(!blocksBuffer)glGenBuffers(1,&blocksBuffer);
  glBindBuffer(GL_ARRAY_BUFFER,blocksBuffer);
  glBufferData(GL_ARRAY_BUFFER,GLsizeiptr(blockMeshCache.size()*sizeof(Vertex)),
               blockMeshCache.empty()?nullptr:blockMeshCache.data(),GL_STATIC_DRAW);
- blocksVertexCount=GLsizei(blockMeshCache.size());uploadedBlocksRevision=revision;
+ blocksVertexCount=GLsizei(blockMeshCache.size());glBindBuffer(GL_ARRAY_BUFFER,shadowBuffer);glBufferData(GL_ARRAY_BUFFER,GLsizeiptr(blockShadowMesh.size()*sizeof(Vertex)),blockShadowMesh.empty()?nullptr:blockShadowMesh.data(),GL_DYNAMIC_DRAW);shadowVertexCount=GLsizei(blockShadowMesh.size());uploadedBlocksRevision=revision;
 }
 void drawDynamic(const std::vector<Vertex>&vertices,const std::array<float,16>&m){
  if(vertices.empty())return;
