@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <unordered_map>
+#include <set>
 
 namespace gamelan {
 
@@ -41,7 +42,7 @@ public:
     bool assign(const Storage& entries);
 
 private:
-    Storage blocks_;
+    struct ColumnCoord final { int x; int z; friend bool operator==(const ColumnCoord&, const ColumnCoord&) = default; };\n    struct ColumnHash final { std::size_t operator()(const ColumnCoord& c) const noexcept; };\n    Storage blocks_;\n    std::unordered_map<ColumnCoord, std::set<int>, ColumnHash> columns_;
 };
 
 } // namespace gamelan
