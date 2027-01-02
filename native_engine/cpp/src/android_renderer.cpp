@@ -26,7 +26,7 @@ std::vector<Vertex> terrainMesh, landmarkMesh;
 V3 player{0, 0, 0};
 V3 horizontalVelocity{0, 0, 0};
 V3 cameraPosition{0, 3, 6};
-float yaw = 0.0F, pitch = -0.10F, cameraDistance = 5.5F;
+float yaw = 0.0F, pitch = -0.10F, cameraYaw = 0.0F, cameraPitch = -0.10F, cameraDistance = 5.5F;
 float smoothedCameraDistance = 5.5F;
 float verticalVelocity = 0.0F;
 float characterWalkPhase = 0.0F;
@@ -142,7 +142,7 @@ void buildStaticWorld(){
  uploadStatic(landmarkBuffer,landmarkMesh,landmarkVertexCount);
 }
 }
-bool initialize_android_renderer() noexcept {blocks.clear();player={0,terrain(0,0),0};yaw=0;pitch=-.10F;cameraDistance=5.5F;smoothedCameraDistance=5.5F;horizontalVelocity={0,0,0};cameraPosition={0,3,6};verticalVelocity=0;grounded=true;selectedMaterial=-1;simulationClock.reset();firstPerson=false;if(!init())return false;buildStaticWorld();return true;}
+bool initialize_android_renderer() noexcept {blocks.clear();player={0,terrain(0,0),0};yaw=0;pitch=-.10F;cameraYaw=0;cameraPitch=-.10F;cameraDistance=5.5F;smoothedCameraDistance=5.5F;horizontalVelocity={0,0,0};cameraPosition={0,3,6};verticalVelocity=0;grounded=true;selectedMaterial=-1;simulationClock.reset();firstPerson=false;if(!init())return false;buildStaticWorld();return true;}
 void resize_android_renderer(int w,int h) noexcept {width=std::max(1,w);height=std::max(1,h);glViewport(0,0,width,height);}
 void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds) noexcept {
  yaw+=lx*.65F;pitch=std::clamp(pitch-ly*.62F,-1.05F,.78F);
@@ -201,7 +201,7 @@ void tap_build_world(bool remove) noexcept {
  if(y>=16||blocks.size()>=1500)return;
  const float candidateBottom=terrain(float(x),float(z))+float(y-1);
  const float candidateTop=candidateBottom+1.0F;
- const bool intersectsPlayer=std::abs(player.x-float(x))<.78F&&std::abs(player.z-float(z))<.78F&&player.y+1.78F>candidateBottom+.015F&&player.y<candidateTop-.015F;
+ const bool intersectsPlayer=std::abs(player.x-float(x))<.82F&&std::abs(player.z-float(z))<.82F&&player.y+1.78F>candidateBottom+.015F&&player.y<candidateTop-.015F;
  if(!intersectsPlayer)blocks.push_back({x,y,z,selectedMaterial});
 }
 std::string save_android_world() {
@@ -224,7 +224,9 @@ bool load_android_world(const std::string&data) noexcept {
 void render_android_frame() noexcept {
  const float daylight=.5F+.5F*std::sin(dayPhase*2.0F*pi);
  glClearColor(.055F+.30F*daylight,.09F+.43F*daylight,.18F+.52F*daylight,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);if(!program)return;
- V3 forward{std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch)};
+ float yawDelta=std::remainder(yaw-cameraYaw,2.0F*pi);
+ cameraYaw+=yawDelta*.22F;cameraPitch+=(pitch-cameraPitch)*.22F;
+ V3 forward{std::sin(cameraYaw)*std::cos(cameraPitch),std::sin(cameraPitch),-std::cos(cameraYaw)*std::cos(cameraPitch)};
  smoothedCameraDistance += (cameraDistance-smoothedCameraDistance)*.16F;
  V3 target=add(player,{0,1.18F,0});
  V3 desiredEye=firstPerson?add(player,{0,1.62F,0}):add(target,{-forward.x*smoothedCameraDistance,-forward.y*smoothedCameraDistance+1.05F,-forward.z*smoothedCameraDistance});
