@@ -6,7 +6,7 @@
 namespace gamelan {
 struct VoxelCoord final { int x=0; int y=0; int z=0; friend bool operator==(const VoxelCoord&,const VoxelCoord&)=default; };
 struct VoxelCoordHash final { std::size_t operator()(const VoxelCoord&) const noexcept; };
-struct VoxelBlock final { int x=0; int y=0; int z=0; int material=0; };
+struct VoxelBlock final { int x=0; int y=0; int z=0; int material=0; int shape=0; int rotation=0; };
 class VoxelWorld final {
 public:
  using Storage=std::unordered_map<VoxelCoord,VoxelBlock,VoxelCoordHash>;
