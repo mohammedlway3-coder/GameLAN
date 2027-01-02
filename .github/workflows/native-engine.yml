@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with: { python-version: '3.x' }
       - name: Test delta creation and reconstruction
         run: python3 -m unittest discover -s scripts -p 'test_apk_delta.py' -v
