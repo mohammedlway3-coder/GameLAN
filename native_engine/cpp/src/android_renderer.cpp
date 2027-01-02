@@ -88,6 +88,13 @@ void cube(std::vector<Vertex>&o,float x,float y,float z,float h,float r,float g,
  quad(o,a,bb,d,c,r,g,b,roughness,metallic,ao);quad(o,f,e,gg,hh,r,g,b,roughness,metallic,ao);
  quad(o,c,d,hh,gg,r,g,b,roughness,metallic,ao);quad(o,a,e,f,bb,r,g,b,roughness,metallic,ao);
 }
+void cuboid(std::vector<Vertex>&out,float x,float y,float z,float hx,float hy,float hz,float r,float g,float b,float roughness=.9F,float ao=.92F){
+ V3 a{x-hx,y-hy,z-hz},bb{x-hx,y-hy,z+hz},c{x-hx,y+hy,z-hz},d{x-hx,y+hy,z+hz};
+ V3 e{x+hx,y-hy,z-hz},ff{x+hx,y-hy,z+hz},gg{x+hx,y+hy,z-hz},hh{x+hx,y+hy,z+hz};
+ quad(out,bb,ff,hh,d,r,g,b,roughness,0.0F,ao);quad(out,e,a,c,gg,r,g,b,roughness,0.0F,ao);
+ quad(out,a,bb,d,c,r,g,b,roughness,0.0F,ao);quad(out,ff,e,gg,hh,r,g,b,roughness,0.0F,ao);
+ quad(out,c,d,hh,gg,r,g,b,roughness,0.0F,ao);quad(out,a,e,ff,bb,r,g,b,roughness,0.0F,ao);
+}
 void orientedCube(std::vector<Vertex>&out,float x,float y,float z,float h,float r,float g,float b,float angle,float rootX,float rootZ){
  std::vector<Vertex>part;part.reserve(36);cube(part,x,y,z,h,r,g,b);
  const float c=std::cos(angle),sn=std::sin(angle);
@@ -169,8 +176,29 @@ void appendTerrainColumn(std::vector<Vertex>&out,int x,int z){
  if(n[3]<h)quad(out,{x1,float(n[3]),z1},{x1,float(n[3]),z0},{x1,top,z0},{x1,top,z1},dr,dg,db);
 }
 void appendTree(std::vector<Vertex>&out,int x,int z){
- const float h=float(surfaceHeight(x,z));for(int y=0;y<4;++y)cube(out,float(x),h+.5F+float(y),float(z),.16F,.35F,.22F,.12F);
- for(int y=0;y<3;++y)for(int dx=-1;dx<=1;++dx)for(int dz=-1;dz<=1;++dz){if(std::abs(dx)+std::abs(dz)>2)continue;cube(out,float(x+dx),h+3.0F+float(y)*.48F,float(z+dz),.48F,.13F,.39F,.17F);}
+ const float ground=float(surfaceHeight(x,z));
+ // A continuous, narrow log core. The old stack used tiny cubes with large
+ // vertical gaps, which made every trunk look like four floating stumps.
+ cuboid(out,float(x),ground+.50F,float(z),.19F,.50F,.19F,.34F,.20F,.105F,.96F);
+ cuboid(out,float(x),ground+1.48F,float(z),.18F,.50F,.18F,.39F,.24F,.125F,.94F);
+ cuboid(out,float(x),ground+2.44F,float(z),.17F,.50F,.17F,.31F,.18F,.095F,.96F);
+ // Layered canopy with a broad lower skirt and a tapered crown.
+ const int lower[8][2]={{-1,-1},{0,-1},{1,-1},{-1,0},{1,0},{-1,1},{0,1},{1,1}};
+ for(const auto&cell:lower){
+  const int dx=cell[0],dz=cell[1];
+  if((dx==0&&dz==0))continue;
+  const int shade=worldHash(x+dx*17,z+dz*19)%5;
+  const float green=.34F+float(shade)*.018F;
+  cube(out,float(x+dx),ground+2.88F,float(z+dz),.49F,.105F,green,.13F,.9F,0.0F,.90F);
+ }
+ for(int dx=-1;dx<=1;++dx)for(int dz=-1;dz<=1;++dz){
+  if(std::abs(dx)+std::abs(dz)>2)continue;
+  const int shade=worldHash(x+dx*23,z+dz*29)%5;
+  cube(out,float(x)+float(dx)*.88F,ground+3.58F,float(z)+float(dz)*.88F,.47F,.105F,.39F+float(shade)*.016F,.14F,.92F,0.0F,.92F);
+ }
+ cube(out,float(x),ground+4.22F,float(z),.43F,.11F,.43F,.15F,.92F,0.0F,.94F);
+ cube(out,float(x)-.42F,ground+3.52F,float(z)+.40F,.34F,.10F,.36F,.13F,.94F,0.0F,.94F);
+ cube(out,float(x)+.42F,ground+3.52F,float(z)-.40F,.34F,.10F,.36F,.13F,.94F,0.0F,.94F);
 }
 void buildStreamedWorld(){
  terrainMesh.clear();landmarkMesh.clear();constexpr int chunkSize=16,chunkRadius=3;
