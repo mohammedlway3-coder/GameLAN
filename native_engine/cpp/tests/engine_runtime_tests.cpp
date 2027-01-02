@@ -2,6 +2,7 @@
 #include "gamelan/material.hpp"
 #include "gamelan/voxel_world.hpp"
 #include "gamelan/voxel_raycast.hpp"
+#include "gamelan/physics_world.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -74,5 +75,20 @@ int main() {
     assert(ground_hit.hit&&ground_hit.ground);
     const auto invalid_ray=gamelan::raycast_voxels(ray_world,{0,0,0,0,0,0},2,flat_terrain);
     assert(!invalid_ray.hit);
+    gamelan::PhysicsWorld physics;
+    assert(physics.initialize());
+    const auto floor_body=physics.create_box({0.0F,-0.5F,0.0F},{10.0F,0.5F,10.0F},false);
+    const auto falling_body=physics.create_box({0.0F,4.0F,0.0F},{0.5F,0.5F,0.5F},true);
+    assert(floor_body!=0&&falling_body!=0);
+    for(int i=0;i<180;++i)assert(physics.step(1.0F/60.0F));
+    gamelan::PhysicsVector settled{};
+    assert(physics.get_position(falling_body,settled));
+    assert(settled.y>0.35F&&settled.y<0.8F);
+    assert(!physics.step(0.0F));
+    assert(physics.remove_body(falling_body));
+    assert(!physics.remove_body(falling_body));
+    physics.clear_bodies();
+    assert(!physics.get_position(floor_body,settled));
+    physics.shutdown();
     return 0;
 }
