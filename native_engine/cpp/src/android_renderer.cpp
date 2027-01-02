@@ -23,7 +23,7 @@ GLuint program = 0, buffer = 0, terrainBuffer = 0, landmarkBuffer = 0, blocksBuf
 GLsizei terrainVertexCount = 0, landmarkVertexCount = 0, blocksVertexCount = 0;
 std::uint64_t uploadedBlocksRevision = UINT64_MAX;
 std::vector<Vertex> blockMeshCache;
-GLint mvpLoc = -1, eyeLoc = -1, fogLoc = -1, sunDirectionLoc = -1, sunColorLoc = -1, ambientColorLoc = -1;
+GLint mvpLoc = -1, eyeLoc = -1, fogLoc = -1, sunDirectionLoc = -1, sunColorLoc = -1, ambientColorLoc = -1, lightCountLoc = -1, lightsLoc = -1;
 V3 renderEye{0,0,0};
 float dayPhase = .22F;
 int width = 1, height = 1;
@@ -43,6 +43,8 @@ float characterWalkPhase = 0.0F;
 float playerFacing = 0.0F;
 bool grounded = true;
 int selectedMaterial = -1;
+int selectedShape = 0;
+constexpr int maxLanternLights = 16;
 EngineRuntime simulationClock{60.0, 0.25, 5};
 bool firstPerson = false;
 int streamedChunkX=INT32_MIN,streamedChunkZ=INT32_MIN;
@@ -69,11 +71,11 @@ std::array<float,16> lookAt(V3 eye,V3 center,V3 up){
 GLuint shader(GLenum type,const char*src){GLuint s=glCreateShader(type);glShaderSource(s,1,&src,nullptr);glCompileShader(s);GLint ok=0;glGetShaderiv(s,GL_COMPILE_STATUS,&ok);if(!ok){glDeleteShader(s);return 0;}return s;}
 bool init(){
  const char*vs="#version 300 es\nin vec3 aPosition;in vec3 aColor;in vec3 aNormal;in vec3 aSurface;uniform mat4 uMvp;out vec3 vColor;out vec3 vWorld;out vec3 vNormal;out vec3 vSurface;void main(){vColor=aColor;vWorld=aPosition;vNormal=aNormal;vSurface=aSurface;gl_Position=uMvp*vec4(aPosition,1.0);}";
- const char*fs="#version 300 es\nprecision highp float;in vec3 vColor;in vec3 vWorld;in vec3 vNormal;in vec3 vSurface;uniform vec3 uEye;uniform vec3 uFogColor;uniform vec3 uSunDirection;uniform vec3 uSunColor;uniform vec3 uAmbientColor;out vec4 fragColor;const float PI=3.14159265359;float hash(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}float D(float nh,float r){float a=r*r,a2=a*a,d=nh*nh*(a2-1.0)+1.0;return a2/max(PI*d*d,0.0001);}float G(float n,float r){float k=(r+1.0);k=k*k/8.0;return n/max(n*(1.0-k)+k,0.0001);}void main(){vec3 n=normalize(vNormal),l=normalize(uSunDirection),v=normalize(uEye-vWorld),h=normalize(v+l);float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001),nh=max(dot(n,h),0.0),vh=max(dot(v,h),0.0);float r=clamp(vSurface.x,0.04,1.0),m=clamp(vSurface.y,0.0,1.0),ao=clamp(vSurface.z,0.0,1.0);float fine=noise(vWorld*vec3(7.0,13.0,7.0)),broad=noise(vWorld*1.7);vec3 albedo=vColor*(.91+.12*fine+.055*broad);if(vColor.g>vColor.r*1.22&&vColor.g>vColor.b*1.25){float fleck=noise(vWorld*vec3(15.0,5.0,15.0));albedo*=.88+.20*fleck;}else if(vColor.r>vColor.g*1.25&&vColor.g>vColor.b*1.18){float grain=noise(vec3(vWorld.x*24.0,vWorld.y*3.0,vWorld.z*24.0));albedo*=.84+.25*grain;}vec3 f0=mix(vec3(0.04),albedo,m),f=f0+(1.0-f0)*pow(1.0-vh,5.0);vec3 spec=D(nh,r)*G(nv,r)*G(max(nl,0.001),r)*f/max(4.0*nv*max(nl,0.001),0.001);vec3 diff=(1.0-f)*(1.0-m)*albedo/PI;float skyFill=.35+.65*max(n.y,0.0);vec3 color=(diff+spec)*nl*uSunColor+albedo*uAmbientColor*ao*skyFill;float fog=smoothstep(58.0,132.0,length(vWorld-uEye));color=mix(color,uFogColor,fog);color=color/(color+vec3(1.0));color=pow(max(color,vec3(0.0)),vec3(1.0/2.2));fragColor=vec4(color,1.0);}";
+ const char*fs="#version 300 es\nprecision highp float;in vec3 vColor;in vec3 vWorld;in vec3 vNormal;in vec3 vSurface;uniform vec3 uEye;uniform vec3 uFogColor;uniform vec3 uSunDirection;uniform vec3 uSunColor;uniform vec3 uAmbientColor;uniform int uLightCount;uniform vec4 uLights[16];out vec4 fragColor;const float PI=3.14159265359;float hash(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}float D(float nh,float r){float a=r*r,a2=a*a,d=nh*nh*(a2-1.0)+1.0;return a2/max(PI*d*d,0.0001);}float G(float n,float r){float k=(r+1.0);k=k*k/8.0;return n/max(n*(1.0-k)+k,0.0001);}void main(){vec3 n=normalize(vNormal),l=normalize(uSunDirection),v=normalize(uEye-vWorld),h=normalize(v+l);float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001),nh=max(dot(n,h),0.0),vh=max(dot(v,h),0.0);float r=clamp(vSurface.x,0.04,1.0),m=clamp(vSurface.y,0.0,1.0),ao=clamp(vSurface.z,0.0,1.0);float fine=noise(vWorld*vec3(7.0,13.0,7.0)),broad=noise(vWorld*1.7);vec3 albedo=vColor*(.91+.12*fine+.055*broad);if(vColor.g>vColor.r*1.22&&vColor.g>vColor.b*1.25){float fleck=noise(vWorld*vec3(15.0,5.0,15.0));albedo*=.88+.20*fleck;}else if(vColor.r>vColor.g*1.25&&vColor.g>vColor.b*1.18){float grain=noise(vec3(vWorld.x*24.0,vWorld.y*3.0,vWorld.z*24.0));albedo*=.84+.25*grain;}vec3 f0=mix(vec3(0.04),albedo,m),f=f0+(1.0-f0)*pow(1.0-vh,5.0);vec3 spec=D(nh,r)*G(nv,r)*G(max(nl,0.001),r)*f/max(4.0*nv*max(nl,0.001),0.001);vec3 diff=(1.0-f)*(1.0-m)*albedo/PI;float skyFill=.35+.65*max(n.y,0.0);vec3 color=(diff+spec)*nl*uSunColor+albedo*uAmbientColor*ao*skyFill;for(int i=0;i<16;i++){if(i>=uLightCount)break;vec3 delta=uLights[i].xyz-vWorld;float dist=length(delta);float attenuation=1.0/(1.0+0.32*dist+0.16*dist*dist);float lambert=max(dot(n,normalize(delta)),0.0);color+=albedo*vec3(1.0,.58,.25)*uLights[i].w*attenuation*(.22+.78*lambert);}float fog=smoothstep(58.0,132.0,length(vWorld-uEye));color=mix(color,uFogColor,fog);color=color/(color+vec3(1.0));color=pow(max(color,vec3(0.0)),vec3(1.0/2.2));fragColor=vec4(color,1.0);}";
  GLuint v=shader(GL_VERTEX_SHADER,vs),f=shader(GL_FRAGMENT_SHADER,fs);if(!v||!f)return false;
  program=glCreateProgram();glAttachShader(program,v);glAttachShader(program,f);glBindAttribLocation(program,0,"aPosition");glBindAttribLocation(program,1,"aColor");glLinkProgram(program);glDeleteShader(v);glDeleteShader(f);
  GLint ok=0;glGetProgramiv(program,GL_LINK_STATUS,&ok);if(!ok){glDeleteProgram(program);program=0;return false;}
- mvpLoc=glGetUniformLocation(program,"uMvp");eyeLoc=glGetUniformLocation(program,"uEye");fogLoc=glGetUniformLocation(program,"uFogColor");sunDirectionLoc=glGetUniformLocation(program,"uSunDirection");sunColorLoc=glGetUniformLocation(program,"uSunColor");ambientColorLoc=glGetUniformLocation(program,"uAmbientColor");buffer=0;terrainBuffer=0;landmarkBuffer=0;blocksBuffer=0;glGenBuffers(1,&buffer);glGenBuffers(1,&blocksBuffer);glGenVertexArrays(1,&vertexArray);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);return buffer!=0&&blocksBuffer!=0&&vertexArray!=0;
+ mvpLoc=glGetUniformLocation(program,"uMvp");eyeLoc=glGetUniformLocation(program,"uEye");fogLoc=glGetUniformLocation(program,"uFogColor");sunDirectionLoc=glGetUniformLocation(program,"uSunDirection");sunColorLoc=glGetUniformLocation(program,"uSunColor");ambientColorLoc=glGetUniformLocation(program,"uAmbientColor");lightCountLoc=glGetUniformLocation(program,"uLightCount");lightsLoc=glGetUniformLocation(program,"uLights");buffer=0;terrainBuffer=0;landmarkBuffer=0;blocksBuffer=0;glGenBuffers(1,&buffer);glGenBuffers(1,&blocksBuffer);glGenVertexArrays(1,&vertexArray);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);return buffer!=0&&blocksBuffer!=0&&vertexArray!=0;
 }
 void quad(std::vector<Vertex>&o,V3 a,V3 b,V3 c,V3 d,float r,float g,float bl,float roughness=.82F,float metallic=0.0F,float ao=1.0F){
  const V3 n=norm(cross(sub(b,a),sub(c,a)));
@@ -129,7 +131,7 @@ void ellipsoid(std::vector<Vertex>&out,V3 center,V3 radii,float r,float g,float 
 }
 void bindAndDraw(GLuint handle,GLsizei count,const std::array<float,16>&m){
  if(!handle||count<=0)return;
- glUseProgram(program);glUniformMatrix4fv(mvpLoc,1,GL_FALSE,m.data());glUniform3f(eyeLoc,renderEye.x,renderEye.y,renderEye.z);const float sunWave=std::sin(dayPhase*2.0F*pi),daylight=std::clamp(.5F+.5F*sunWave,0.0F,1.0F),horizon=1.0F-std::min(1.0F,std::abs(sunWave)*2.0F);const V3 sun=norm({-.42F,sunWave,.36F});glUniform3f(sunDirectionLoc,sun.x,sun.y,sun.z);glUniform3f(sunColorLoc,.28F+.92F*daylight+.32F*horizon,.32F+.88F*daylight+.20F*horizon,.48F+.72F*daylight+.08F*horizon);glUniform3f(ambientColorLoc,.025F+.105F*daylight+.035F*horizon,.035F+.12F*daylight+.025F*horizon,.075F+.15F*daylight+.015F*horizon);glUniform3f(fogLoc,.012F+.34F*daylight+.13F*horizon,.020F+.43F*daylight+.12F*horizon,.055F+.56F*daylight+.07F*horizon);glBindVertexArray(vertexArray);glBindBuffer(GL_ARRAY_BUFFER,handle);
+ glUseProgram(program);glUniformMatrix4fv(mvpLoc,1,GL_FALSE,m.data());glUniform3f(eyeLoc,renderEye.x,renderEye.y,renderEye.z);const float sunWave=std::sin(dayPhase*2.0F*pi),daylight=std::clamp(.5F+.5F*sunWave,0.0F,1.0F),horizon=1.0F-std::min(1.0F,std::abs(sunWave)*2.0F);const V3 sun=norm({-.42F,sunWave,.36F});glUniform3f(sunDirectionLoc,sun.x,sun.y,sun.z);glUniform3f(sunColorLoc,.28F+.92F*daylight+.32F*horizon,.32F+.88F*daylight+.20F*horizon,.48F+.72F*daylight+.08F*horizon);glUniform3f(ambientColorLoc,.025F+.105F*daylight+.035F*horizon,.035F+.12F*daylight+.025F*horizon,.075F+.15F*daylight+.015F*horizon);glUniform3f(fogLoc,.004F+.34F*daylight+.13F*horizon,.006F+.43F*daylight+.12F*horizon,.018F+.56F*daylight+.07F*horizon);std::array<float,64> lightData{};int lightCount=0;for(const auto&entry:blocks.entries()){const auto&b=entry.second;if(b.shape==5&&lightCount<maxLanternLights){const int i=lightCount++*4;lightData[std::size_t(i)]=float(b.x);lightData[std::size_t(i+1)]=terrain(float(b.x),float(b.z))+float(b.y)-.12F;lightData[std::size_t(i+2)]=float(b.z);lightData[std::size_t(i+3)]=3.8F;}}glUniform1i(lightCountLoc,lightCount);if(lightCount>0)glUniform4fv(lightsLoc,lightCount,lightData.data());glBindVertexArray(vertexArray);glBindBuffer(GL_ARRAY_BUFFER,handle);
  glEnableVertexAttribArray(0);glEnableVertexAttribArray(1);glEnableVertexAttribArray(2);glEnableVertexAttribArray(3);
  glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(Vertex),nullptr);
  glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,sizeof(Vertex),reinterpret_cast<void*>(sizeof(float)*3));
@@ -268,7 +270,7 @@ void exposedVoxel(std::vector<Vertex>&out,const VoxelWorld&world,const VoxelBloc
 }
 
 }
-bool initialize_android_renderer() noexcept {blocks.clear();player={0,terrain(0,0),0};yaw=0;pitch=-.10F;cameraYaw=0;cameraPitch=-.10F;cameraDistance=5.5F;smoothedCameraDistance=5.5F;horizontalVelocity={0,0,0};cameraPosition={0,3,6};verticalVelocity=0;grounded=true;selectedMaterial=-1;simulationClock.reset();firstPerson=false;if(!init())return false;streamedChunkX=INT32_MIN;streamedChunkZ=INT32_MIN;buildStreamedWorld();streamedChunkX=int(std::floor(player.x/16.0F));streamedChunkZ=int(std::floor(player.z/16.0F));rebuildPhysicsWorld();return true;}
+bool initialize_android_renderer() noexcept {blocks.clear();player={0,terrain(0,0),0};yaw=0;pitch=-.10F;cameraYaw=0;cameraPitch=-.10F;cameraDistance=5.5F;smoothedCameraDistance=5.5F;horizontalVelocity={0,0,0};cameraPosition={0,3,6};verticalVelocity=0;grounded=true;selectedMaterial=-1;selectedShape=0;simulationClock.reset();firstPerson=false;if(!init())return false;streamedChunkX=INT32_MIN;streamedChunkZ=INT32_MIN;buildStreamedWorld();streamedChunkX=int(std::floor(player.x/16.0F));streamedChunkZ=int(std::floor(player.z/16.0F));rebuildPhysicsWorld();return true;}
 void resize_android_renderer(int w,int h) noexcept {width=std::max(1,w);height=std::max(1,h);glViewport(0,0,width,height);}
 void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds) noexcept {
  yaw+=lx*.65F;pitch=std::clamp(pitch-ly*.62F,-1.05F,.78F);
@@ -356,7 +358,7 @@ void jump_android_player() noexcept {
  }
  verticalVelocity=7.2F;grounded=false;
 }
-void set_android_block_material(int material) noexcept {selectedMaterial=std::clamp(material,-1,4);}
+void set_android_block_material(int material) noexcept {selectedMaterial=std::clamp(material,-1,4);}\nvoid set_android_block_shape(int shape) noexcept {selectedShape=std::clamp(shape,0,5);}
 void tap_build_world(bool remove) noexcept {
  V3 eye=cameraPosition;V3 direction;
  if(firstPerson){direction={std::sin(cameraYaw)*std::cos(cameraPitch),std::sin(cameraPitch),-std::cos(cameraYaw)*std::cos(cameraPitch)};eye=add(player,{0,1.62F,0});}
@@ -374,7 +376,7 @@ void tap_build_world(bool remove) noexcept {
  const bool intersects=std::abs(player.x-float(place.x))<.82F&&std::abs(player.z-float(place.z))<.82F&&
   player.y+1.78F>bottom+.015F&&player.y<top-.015F;
  if(intersects)return;
- blocks.insert({place.x,place.y,place.z,selectedMaterial});
+ blocks.insert({place.x,place.y,place.z,selectedMaterial,selectedShape,int(std::lround(cameraYaw/(pi*.5F)))&3});
  if(const auto*placed=blocks.find(place.x,place.y,place.z))addBlockCollider(*placed);
 }
 std::string save_android_world() {
@@ -386,10 +388,10 @@ std::string save_android_world() {
 bool load_android_world(const std::string&data) noexcept {
  try{
   std::istringstream in(data);std::string magic;float px,py,pz,loadedYaw,loadedPitch,loadedZoom;bool loadedFirst=false;std::size_t count=0;
-  if(!(in>>magic>>px>>py>>pz>>loadedYaw>>loadedPitch>>loadedZoom>>loadedFirst>>count)||magic!="GLW1"||count>1500)return false;
+  if(!(in>>magic>>px>>py>>pz>>loadedYaw>>loadedPitch>>loadedZoom>>loadedFirst>>count)||(magic!="GLW1"&&magic!="GLW2")||count>1500)return false;
   if(!std::isfinite(px)||!std::isfinite(py)||!std::isfinite(pz)||!std::isfinite(loadedYaw)||!std::isfinite(loadedPitch)||!std::isfinite(loadedZoom))return false;
   VoxelWorld restored;restored.reserve(count);
-  for(std::size_t i=0;i<count;++i){VoxelBlock b{};if(!(in>>b.x>>b.y>>b.z>>b.material))return false;if(std::abs(b.x)>100000||std::abs(b.z)>100000||b.y<1||b.y>15||b.material<0||b.material>4)return false;if(!restored.insert(b))return false;}
+  for(std::size_t i=0;i<count;++i){VoxelBlock b{};if(!(in>>b.x>>b.y>>b.z>>b.material))return false;if(magic=="GLW2"&&!(in>>b.shape>>b.rotation))return false;if(std::abs(b.x)>100000||std::abs(b.z)>100000||b.y<1||b.y>15||b.material<0||b.material>4||b.shape<0||b.shape>5||b.rotation<0||b.rotation>3)return false;if(!restored.insert(b))return false;}
   std::string extra;if(in>>extra)return false;
   blocks=std::move(restored);uploadedBlocksRevision=UINT64_MAX;player={px,py,pz};yaw=loadedYaw;pitch=std::clamp(loadedPitch,-1.05F,.78F);cameraDistance=std::clamp(loadedZoom,1.25F,18.0F);smoothedCameraDistance=cameraDistance;firstPerson=loadedFirst;horizontalVelocity={0,0,0};rebuildPhysicsWorld();return true;
  }catch(...){return false;}
