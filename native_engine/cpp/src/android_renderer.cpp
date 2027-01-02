@@ -224,9 +224,10 @@ void buildStreamedWorld(){
    if(!spawnClear&&hash%97==0){const float y=float(surfaceHeight(x,z));cube(landmarkMesh,float(x),y+.32F,float(z),.30F,.39F,.40F,.42F);cube(landmarkMesh,float(x),y+.70F,float(z),.22F,.48F,.49F,.51F);}
   }
  }
- for(int level=0;level<4;++level)cube(landmarkMesh,0,.55F+float(level)*.72F,0,.52F,.28F,.42F,.62F);
- cube(landmarkMesh,0,3.65F,0,.68F,.92F,.62F,.22F);
- for(int side=-1;side<=1;side+=2){const float x=float(side)*7.0F,z=4.0F;cube(landmarkMesh,x,.72F,z,.62F,.72F,.36F,.18F);cube(landmarkMesh,x,1.48F,z,.70F,.92F,.76F,.28F);cube(landmarkMesh,x,2.08F,z,.76F,.30F,.16F,.12F);}
+ const float spawnGround=float(surfaceHeight(0,0));
+ for(int level=0;level<4;++level)cube(landmarkMesh,0,spawnGround+.55F+float(level)*.72F,0,.52F,.28F,.42F,.62F);
+ cube(landmarkMesh,0,spawnGround+3.65F,0,.68F,.92F,.62F,.22F);
+ for(int side=-1;side<=1;side+=2){const float x=float(side)*7.0F,z=4.0F;cube(landmarkMesh,x,spawnGround+.72F,z,.62F,.72F,.36F,.18F);cube(landmarkMesh,x,spawnGround+1.48F,z,.70F,.92F,.76F,.28F);cube(landmarkMesh,x,spawnGround+2.08F,z,.76F,.30F,.16F,.12F);}
  uploadStatic(terrainBuffer,terrainMesh,terrainVertexCount);uploadStatic(landmarkBuffer,landmarkMesh,landmarkVertexCount);
 }
 bool touchingLadder(){
