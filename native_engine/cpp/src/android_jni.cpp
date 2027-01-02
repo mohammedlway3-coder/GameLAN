@@ -8,6 +8,7 @@ void update_android_input(float, float, float, float, float) noexcept;
 void set_android_camera_zoom(float) noexcept;
 void jump_android_player() noexcept;
 void set_android_block_material(int) noexcept;
+void set_android_block_shape(int) noexcept;
 std::string save_android_world();
 bool load_android_world(const std::string&) noexcept;
 void set_android_camera_mode(bool) noexcept;
@@ -25,6 +26,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_gamelan_app_GameRenderer_nativeOnTap(
 extern "C" JNIEXPORT void JNICALL Java_com_gamelan_app_GameRenderer_nativeOnDrawFrame(JNIEnv*, jobject) { gamelan::render_android_frame(); }
 
 extern "C" JNIEXPORT void JNICALL Java_com_gamelan_app_GameRenderer_nativeSetCameraZoom(JNIEnv*, jobject, jfloat distance) { gamelan::set_android_camera_zoom(distance); }
+extern "C" JNIEXPORT void JNICALL Java_com_gamelan_app_GameRenderer_nativeSetBlockShape(JNIEnv*, jobject, jint shape) { gamelan::set_android_block_shape(shape); }
 extern "C" JNIEXPORT void JNICALL Java_com_gamelan_app_GameRenderer_nativeJump(JNIEnv*, jobject) { gamelan::jump_android_player(); }
 extern "C" JNIEXPORT void JNICALL Java_com_gamelan_app_GameRenderer_nativeSetBlockMaterial(JNIEnv*, jobject, jint material) { gamelan::set_android_block_material(material); }
 
