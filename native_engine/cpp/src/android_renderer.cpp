@@ -243,9 +243,11 @@ float supportHeight(float px,float pz){
  float floor=terrain(px,pz);
  const int cx=int(std::floor(px+.5F)),cz=int(std::floor(pz+.5F));
  for(int x=cx-1;x<=cx+1;++x)for(int z=cz-1;z<=cz+1;++z){
-  const auto*top=blocks.highest_at(x,z);if(!top)continue;
-  const float surface=voxel_surface_height(*top,px,pz,terrain(float(x),float(z)));
-  if(std::isfinite(surface))floor=std::max(floor,surface);
+  for(int y=1;y<=15;++y){
+   const auto*block=blocks.find(x,y,z);if(!block)continue;
+   const float surface=voxel_surface_height(*block,px,pz,terrain(float(x),float(z)));
+   if(std::isfinite(surface))floor=std::max(floor,surface);
+  }
  }
  return floor;
 }
@@ -283,7 +285,7 @@ void appendVoxelShape(std::vector<Vertex>&out,const VoxelBlock&b,float y0,
  }else if(b.shape==2){
   const V3 a{x-.5F,y,z-.5F},bb{x+.5F,y,z-.5F},c{x+.5F,y,z+.5F},d{x-.5F,y,z+.5F};
   const V3 e{x-.5F,y+1.0F,z-.5F},f{x+.5F,y+1.0F,z-.5F};
-  quad(part,a,bb,c,d,r,g,bl,rough,metal,ao);
+  quad(part,a,d,c,bb,r,g,bl,rough,metal,ao);
   quad(part,a,e,f,bb,r,g,bl,rough,metal,ao);
   quad(part,e,d,c,f,r,g,bl,rough,metal,ao);
   quad(part,a,d,e,e,r,g,bl,rough,metal,ao);
@@ -292,12 +294,10 @@ void appendVoxelShape(std::vector<Vertex>&out,const VoxelBlock&b,float y0,
   cuboid(part,x,y+.25F,z,.5F,.25F,.5F,r,g,bl,rough,ao);
   cuboid(part,x-.25F,y+.75F,z-.25F,.25F,.25F,.25F,r,g,bl,rough,ao);
  }else if(b.shape==4){
-  const float rail=std::max(.06F,rough*.07F);
   cuboid(part,x-.32F,y+.50F,z+.32F,.04F,.45F,.045F,r*.78F,g*.78F,bl*.78F,.92F,ao);
   cuboid(part,x+.32F,y+.50F,z+.32F,.04F,.45F,.045F,r*.78F,g*.78F,bl*.78F,.92F,ao);
   for(float rungY:{.20F,.50F,.80F})
    cuboid(part,x,y+rungY,z+.32F,.34F,.04F,.055F,r,g,bl,.86F,ao);
-  (void)rail;
  }else if(b.shape==5){
   cuboid(part,x,y+.055F,z,.12F,.055F,.12F,.42F,.25F,.11F,.72F,.88F);
   cuboid(part,x,y+.39F,z,.065F,.34F,.065F,.48F,.28F,.12F,.65F,.90F);
