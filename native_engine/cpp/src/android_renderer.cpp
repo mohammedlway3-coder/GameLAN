@@ -45,6 +45,7 @@ bool grounded = true;
 int selectedMaterial = -1;
 EngineRuntime simulationClock{60.0, 0.25, 5};
 bool firstPerson = false;
+int streamedChunkX=INT32_MIN,streamedChunkZ=INT32_MIN;
 constexpr float pi = 3.14159265358979323846F;
 V3 add(V3 a,V3 b){return {a.x+b.x,a.y+b.y,a.z+b.z};}
 V3 sub(V3 a,V3 b){return {a.x-b.x,a.y-b.y,a.z-b.z};}
@@ -154,7 +155,41 @@ void drawDynamic(const std::vector<Vertex>&vertices,const std::array<float,16>&m
  glBufferData(GL_ARRAY_BUFFER,GLsizeiptr(vertices.size()*sizeof(Vertex)),vertices.data(),GL_STREAM_DRAW);
  bindAndDraw(buffer,GLsizei(vertices.size()),m);
 }
-float terrain(float x,float z){return .055F*std::sin(x*.12F)*std::cos(z*.10F)+.025F*std::sin((x+z)*.16F); }
+float terrain(float,float){return 0.0F;}
+int worldHash(int x,int z) noexcept {std::uint32_t h=std::uint32_t(x)*0x8da6b343U^std::uint32_t(z)*0xd8163841U;h^=h>>13U;h*=0x85ebca6bU;h^=h>>16U;return int(h&0x7fffffffU);}
+float smoothNoise(float x,float z){return std::sin(x*.075F)*std::cos(z*.061F)*.5F+std::sin((x+z)*.19F)*std::cos((z-x)*.13F)*.22F;}
+int surfaceHeight(int x,int z){return std::clamp(int(std::floor(2.0F+smoothNoise(float(x),float(z))*2.0F)),0,4);}
+void appendTerrainColumn(std::vector<Vertex>&out,int x,int z){
+ const int h=surfaceHeight(x,z);const float x0=float(x)-.5F,x1=float(x)+.5F,z0=float(z)-.5F,z1=float(z)+.5F,top=float(h),tint=float(worldHash(x,z)%13)/100.0F;
+ const float gr=.20F+tint,gg=.43F+tint,gb=.16F,dr=.34F+tint,dg=.22F+tint*.5F,db=.12F;
+ quad(out,{x0,top,z1},{x1,top,z1},{x1,top,z0},{x0,top,z0},gr,gg,gb);
+ const int n[4]={surfaceHeight(x,z+1),surfaceHeight(x,z-1),surfaceHeight(x-1,z),surfaceHeight(x+1,z)};
+ if(n[0]<h)quad(out,{x0,float(n[0]),z1},{x1,float(n[0]),z1},{x1,top,z1},{x0,top,z1},dr,dg,db);
+ if(n[1]<h)quad(out,{x1,float(n[1]),z0},{x0,float(n[1]),z0},{x0,top,z0},{x1,top,z0},dr,dg,db);
+ if(n[2]<h)quad(out,{x0,float(n[2]),z0},{x0,float(n[2]),z1},{x0,top,z1},{x0,top,z0},dr,dg,db);
+ if(n[3]<h)quad(out,{x1,float(n[3]),z1},{x1,float(n[3]),z0},{x1,top,z0},{x1,top,z1},dr,dg,db);
+}
+void appendTree(std::vector<Vertex>&out,int x,int z){
+ const float h=float(surfaceHeight(x,z));for(int y=0;y<4;++y)cube(out,float(x),h+.5F+float(y),float(z),.16F,.35F,.22F,.12F);
+ for(int y=0;y<3;++y)for(int dx=-1;dx<=1;++dx)for(int dz=-1;dz<=1;++dz){if(std::abs(dx)+std::abs(dz)>2)continue;cube(out,float(x+dx),h+3.0F+float(y)*.48F,float(z+dz),.48F,.13F,.39F,.17F);}
+}
+void buildStreamedWorld(){
+ terrainMesh.clear();landmarkMesh.clear();constexpr int chunkSize=16,chunkRadius=3;
+ const int centerX=int(std::floor(player.x/float(chunkSize))),centerZ=int(std::floor(player.z/float(chunkSize)));
+ terrainMesh.reserve(220000U);landmarkMesh.reserve(45000U);
+ for(int cz=centerZ-chunkRadius;cz<=centerZ+chunkRadius;++cz)for(int cx=centerX-chunkRadius;cx<=centerX+chunkRadius;++cx){
+  const int sx=cx*chunkSize,sz=cz*chunkSize;
+  for(int z=sz;z<sz+chunkSize;++z)for(int x=sx;x<sx+chunkSize;++x){
+   appendTerrainColumn(terrainMesh,x,z);const int hash=worldHash(x,z);const bool spawnClear=(x*x+z*z)<144;
+   if(!spawnClear&&hash%23==0)appendTree(landmarkMesh,x,z);
+   if(!spawnClear&&hash%97==0){const float y=float(surfaceHeight(x,z));cube(landmarkMesh,float(x),y+.32F,float(z),.30F,.39F,.40F,.42F);cube(landmarkMesh,float(x),y+.70F,float(z),.22F,.48F,.49F,.51F);}
+  }
+ }
+ for(int level=0;level<4;++level)cube(landmarkMesh,0,.55F+float(level)*.72F,0,.52F,.28F,.42F,.62F);
+ cube(landmarkMesh,0,3.65F,0,.68F,.92F,.62F,.22F);
+ for(int side=-1;side<=1;side+=2){const float x=float(side)*7.0F,z=4.0F;cube(landmarkMesh,x,.72F,z,.62F,.72F,.36F,.18F);cube(landmarkMesh,x,1.48F,z,.70F,.92F,.76F,.28F);cube(landmarkMesh,x,2.08F,z,.76F,.30F,.16F,.12F);}
+ uploadStatic(terrainBuffer,terrainMesh,terrainVertexCount);uploadStatic(landmarkBuffer,landmarkMesh,landmarkVertexCount);
+}
 float supportHeight(float px,float pz){
  float floor=terrain(px,pz);
  const int cx=int(std::floor(px+.5F)),cz=int(std::floor(pz+.5F));
@@ -204,50 +239,9 @@ void exposedVoxel(std::vector<Vertex>&out,const VoxelWorld&world,const VoxelBloc
  if(!world.find(b.x,b.y+1,b.z))quad(out,{x0,y1,z1},{x1,y1,z1},{x1,y1,z0},{x0,y1,z0},r,g,bl,rough,metal,ao);
  if(!world.find(b.x,b.y-1,b.z))quad(out,{x0,y0,z0},{x1,y0,z0},{x1,y0,z1},{x0,y0,z1},r,g,bl,rough,metal,ao);
 }
-void buildStaticWorld(){
- terrainMesh.clear(); landmarkMesh.clear(); terrainMesh.reserve(96U*96U*6U); landmarkMesh.reserve(200U*36U);
- constexpr int extent=48;
- for(int z=-extent;z<extent;z++)for(int x=-extent;x<extent;x++){
-  float x0=float(x),x1=x0+1,z0=float(z),z1=z0+1;
-  float h00=terrain(x0,z0),h10=terrain(x1,z0),h11=terrain(x1,z1),h01=terrain(x0,z1);
-  const float patch=.5F+.5F*std::sin(x0*.73F+z0*.29F)*std::cos(z0*.51F-x0*.18F);
-  const float shade=.72F+.12F*patch+.045F*std::sin(x0*.31F+z0*.17F);
-  const bool plaza=(x>=-5&&x<=5&&z>=-5&&z<=5);
-  const bool path=((std::abs(x)<=2&&std::abs(z)<40)||(std::abs(z)<=2&&std::abs(x)<40));
-  const float rr=plaza?.43F:(path?.48F:.15F+.075F*patch),gg=plaza?.46F:(path?.37F:.39F+.12F*patch),bb=plaza?.52F:(path?.28F:.19F+.055F*patch);
-  quad(terrainMesh,{x0,h00,z0},{x1,h10,z0},{x1,h11,z1},{x0,h01,z1},rr*shade,gg*shade,bb*shade);
- }
- for(int z=-44;z<=44;z+=8)for(int x=-44;x<=44;x+=8){
-  if((x*x+z*z)<100||((x*13+z*7)%5)==0)continue;
-  float h=terrain(float(x),float(z));
-  const float variation=float((x*17+z*31+997)%7)/100.0F;
-  ellipsoid(landmarkMesh,{float(x),h+.62F,float(z)},{.13F,.66F,.13F},.28F+variation,.16F+variation*.5F,.095F,.96F);
-  ellipsoid(landmarkMesh,{float(x),h+1.25F,float(z)},{.68F,.72F,.66F},.12F,.34F+variation,.18F,.94F);
-  ellipsoid(landmarkMesh,{float(x)-.22F,h+1.68F,float(z)+.08F},{.48F,.58F,.49F},.15F,.42F+variation,.20F,.92F);
-  ellipsoid(landmarkMesh,{float(x)+.23F,h+1.62F,float(z)-.12F},{.46F,.52F,.47F},.10F,.31F+variation,.16F,.94F);
- }
- // Central workshop tower and colorful roof.
- for(int level=0;level<4;++level)cube(landmarkMesh,0,terrain(0,0)+.55F+float(level)*.72F,0,.52F,.28F,.42F,.62F);
- cube(landmarkMesh,0,terrain(0,0)+3.65F,0,.68F,.92F,.62F,.22F);
- // Two market stalls beside the spawn plaza.
- for(int side=-1;side<=1;side+=2){
-  const float x=float(side)*7.0F,z=4.0F,h=terrain(x,z);
-  cube(landmarkMesh,x,h+.72F,z,.62F,.72F,.36F,.18F);
-  cube(landmarkMesh,x,h+1.48F,z,.70F,.92F,.76F,.28F);
-  cube(landmarkMesh,x,h+2.08F,z,.76F,.30F,.16F,.12F);
- }
- // Garden walls and lantern posts frame the central square.
- for(int i=-8;i<=8;i+=2)for(int side=-1;side<=1;side+=2){
-  float x=float(i),z=float(side*10);
-  cube(landmarkMesh,x,terrain(x,z)+.28F,z,.22F,.24F,.34F,.43F);
-  float sx=float(side*10),sz=float(i);
-  cube(landmarkMesh,sx,terrain(sx,sz)+.28F,sz,.22F,.24F,.34F,.43F);
- }
- uploadStatic(terrainBuffer,terrainMesh,terrainVertexCount);
- uploadStatic(landmarkBuffer,landmarkMesh,landmarkVertexCount);
+
 }
-}
-bool initialize_android_renderer() noexcept {blocks.clear();player={0,terrain(0,0),0};yaw=0;pitch=-.10F;cameraYaw=0;cameraPitch=-.10F;cameraDistance=5.5F;smoothedCameraDistance=5.5F;horizontalVelocity={0,0,0};cameraPosition={0,3,6};verticalVelocity=0;grounded=true;selectedMaterial=-1;simulationClock.reset();firstPerson=false;if(!init())return false;buildStaticWorld();rebuildPhysicsWorld();return true;}
+bool initialize_android_renderer() noexcept {blocks.clear();player={0,terrain(0,0),0};yaw=0;pitch=-.10F;cameraYaw=0;cameraPitch=-.10F;cameraDistance=5.5F;smoothedCameraDistance=5.5F;horizontalVelocity={0,0,0};cameraPosition={0,3,6};verticalVelocity=0;grounded=true;selectedMaterial=-1;simulationClock.reset();firstPerson=false;if(!init())return false;streamedChunkX=INT32_MIN;streamedChunkZ=INT32_MIN;buildStreamedWorld();streamedChunkX=int(std::floor(player.x/16.0F));streamedChunkZ=int(std::floor(player.z/16.0F));rebuildPhysicsWorld();return true;}
 void resize_android_renderer(int w,int h) noexcept {width=std::max(1,w);height=std::max(1,h);glViewport(0,0,width,height);}
 void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds) noexcept {
  yaw+=lx*.65F;pitch=std::clamp(pitch-ly*.62F,-1.05F,.78F);
@@ -374,6 +368,8 @@ bool load_android_world(const std::string&data) noexcept {
  }catch(...){return false;}
 }
 void render_android_frame() noexcept {
+ const int currentChunkX=int(std::floor(player.x/16.0F)),currentChunkZ=int(std::floor(player.z/16.0F));
+ if(currentChunkX!=streamedChunkX||currentChunkZ!=streamedChunkZ){buildStreamedWorld();streamedChunkX=currentChunkX;streamedChunkZ=currentChunkZ;}
  const float daylight=.5F+.5F*std::sin(dayPhase*2.0F*pi);
  glClearColor(.055F+.30F*daylight,.09F+.43F*daylight,.18F+.52F*daylight,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);if(!program)return;
  float yawDelta=std::remainder(yaw-cameraYaw,2.0F*pi);
