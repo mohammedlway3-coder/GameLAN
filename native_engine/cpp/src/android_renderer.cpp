@@ -105,6 +105,7 @@ void uploadStatic(GLuint&handle,const std::vector<Vertex>&vertices,GLsizei&count
  count=GLsizei(vertices.size());
 }
 float terrain(float x,float z);
+void exposedVoxel(std::vector<Vertex>&,const VoxelWorld&,const VoxelBlock&);
 void rebuildBlockMeshIfNeeded(){
  const std::uint64_t revision=blocks.revision();if(uploadedBlocksRevision==revision)return;
  blockMeshCache.clear();blockMeshCache.reserve(36U*blocks.size());
