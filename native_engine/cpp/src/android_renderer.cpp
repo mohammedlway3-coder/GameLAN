@@ -32,7 +32,7 @@ float verticalVelocity = 0.0F;
 float characterWalkPhase = 0.0F;
 float playerFacing = 0.0F;
 bool grounded = true;
-int selectedMaterial = 0;
+int selectedMaterial = -1;
 EngineRuntime simulationClock{60.0, 0.25, 5};
 bool firstPerson = false;
 constexpr float pi = 3.14159265358979323846F;
@@ -142,7 +142,7 @@ void buildStaticWorld(){
  uploadStatic(landmarkBuffer,landmarkMesh,landmarkVertexCount);
 }
 }
-bool initialize_android_renderer() noexcept {blocks.clear();player={0,terrain(0,0),0};yaw=0;pitch=-.10F;cameraDistance=5.5F;smoothedCameraDistance=5.5F;horizontalVelocity={0,0,0};cameraPosition={0,3,6};verticalVelocity=0;grounded=true;selectedMaterial=0;simulationClock.reset();firstPerson=false;if(!init())return false;buildStaticWorld();return true;}
+bool initialize_android_renderer() noexcept {blocks.clear();player={0,terrain(0,0),0};yaw=0;pitch=-.10F;cameraDistance=5.5F;smoothedCameraDistance=5.5F;horizontalVelocity={0,0,0};cameraPosition={0,3,6};verticalVelocity=0;grounded=true;selectedMaterial=-1;simulationClock.reset();firstPerson=false;if(!init())return false;buildStaticWorld();return true;}
 void resize_android_renderer(int w,int h) noexcept {width=std::max(1,w);height=std::max(1,h);glViewport(0,0,width,height);}
 void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds) noexcept {
  yaw+=lx*.65F;pitch=std::clamp(pitch-ly*.62F,-1.05F,.78F);
@@ -155,31 +155,54 @@ void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds
  const float inputLength=std::sqrt(dot(desired,desired));
  if(inputLength>1.0F)desired=scale(desired,1.0F/inputLength);
  const float moveSpeed=6.0F;
+ auto overlapsBlock=[&](float px,float py,float pz,const Block&block){
+  const float blockBottom=terrain(float(block.x),float(block.z))+float(block.y-1)*.92F;
+  const float blockTop=blockBottom+.92F;
+  const bool horizontal=std::abs(px-float(block.x))<.78F&&std::abs(pz-float(block.z))<.78F;
+  return horizontal&&py+1.78F>blockBottom+.015F&&py<blockTop-.015F;
+ };
  for(std::uint32_t tick=0;tick<frame.fixed_updates;++tick){
   const V3 targetVelocity=scale(desired,moveSpeed);
   const float response=(inputLength>.06F)?18.0F:12.0F;
   const float blend=std::min(1.0F,response*fixedDt);
   horizontalVelocity=add(horizontalVelocity,scale(sub(targetVelocity,horizontalVelocity),blend));
-  player.x+=horizontalVelocity.x*fixedDt;
-  player.z+=horizontalVelocity.z*fixedDt;
-  const float speed2=horizontalVelocity.x*horizontalVelocity.x+horizontalVelocity.z*horizontalVelocity.z;
-  if(speed2>.05F){characterWalkPhase+=std::sqrt(speed2)*fixedDt*2.2F;const float facing=std::atan2(horizontalVelocity.x,-horizontalVelocity.z);playerFacing+=std::remainder(facing-playerFacing,2.0F*pi)*std::min(1.0F,14.0F*fixedDt);}
-  const float floor=terrain(player.x,player.z);
+  const float nextX=player.x+horizontalVelocity.x*fixedDt;
+  bool blockedX=false;
+  for(const auto&block:blocks)if(overlapsBlock(nextX,player.y,player.z,block)){blockedX=true;break;}
+  if(!blockedX)player.x=nextX;else horizontalVelocity.x=0;
+  const float nextZ=player.z+horizontalVelocity.z*fixedDt;
+  bool blockedZ=false;
+  for(const auto&block:blocks)if(overlapsBlock(player.x,player.y,nextZ,block)){blockedZ=true;break;}
+  if(!blockedZ)player.z=nextZ;else horizontalVelocity.z=0;
+  float floor=terrain(player.x,player.z);
   verticalVelocity-=19.0F*fixedDt;
+  const float previousY=player.y;
   player.y+=verticalVelocity*fixedDt;
+  for(const auto&block:blocks){
+   if(std::abs(player.x-float(block.x))<.78F&&std::abs(player.z-float(block.z))<.78F){
+    const float top=terrain(float(block.x),float(block.z))+float(block.y)*.92F;
+    if(previousY>=top-.04F&&player.y<=top&&verticalVelocity<=0.0F)floor=std::max(floor,top);
+   }
+  }
   if(player.y<=floor){player.y=floor;verticalVelocity=0;grounded=true;}
  }
 }
 void set_android_camera_mode(bool first) noexcept {firstPerson=first;cameraPosition=add(player,{0,3,6});}
 void set_android_camera_zoom(float distance) noexcept {cameraDistance=std::clamp(distance,1.25F,18.0F);}
 void jump_android_player() noexcept {if(grounded){verticalVelocity=7.2F;grounded=false;}}
-void set_android_block_material(int material) noexcept {selectedMaterial=std::clamp(material,0,4);}
+void set_android_block_material(int material) noexcept {selectedMaterial=std::clamp(material,-1,4);}
 void tap_build_world(bool remove) noexcept {
  V3 f{std::sin(yaw),0,-std::cos(yaw)};
  int x=int(std::round(player.x+f.x*3.0F)),z=int(std::round(player.z+f.z*3.0F));
  auto top=blocks.end();for(auto it=blocks.begin();it!=blocks.end();++it)if(it->x==x&&it->z==z&&(top==blocks.end()||it->y>top->y))top=it;
  if(remove){if(top!=blocks.end())blocks.erase(top);return;}
- int y=top==blocks.end()?1:top->y+1;if(y<16&&blocks.size()<1500)blocks.push_back({x,y,z,selectedMaterial});
+ if(selectedMaterial<0)return;
+ int y=top==blocks.end()?1:top->y+1;
+ if(y>=16||blocks.size()>=1500)return;
+ const float candidateBottom=terrain(float(x),float(z))+float(y-1)*.92F;
+ const float candidateTop=candidateBottom+.92F;
+ const bool intersectsPlayer=std::abs(player.x-float(x))<.78F&&std::abs(player.z-float(z))<.78F&&player.y+1.78F>candidateBottom+.015F&&player.y<candidateTop-.015F;
+ if(!intersectsPlayer)blocks.push_back({x,y,z,selectedMaterial});
 }
 std::string save_android_world() {
  std::ostringstream out;
