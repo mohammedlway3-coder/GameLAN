@@ -210,17 +210,21 @@ void buildStaticWorld(){
  for(int z=-extent;z<extent;z++)for(int x=-extent;x<extent;x++){
   float x0=float(x),x1=x0+1,z0=float(z),z1=z0+1;
   float h00=terrain(x0,z0),h10=terrain(x1,z0),h11=terrain(x1,z1),h01=terrain(x0,z1);
-  float shade=.78F+.08F*std::sin(x0*.31F+z0*.17F);
+  const float patch=.5F+.5F*std::sin(x0*.73F+z0*.29F)*std::cos(z0*.51F-x0*.18F);
+  const float shade=.72F+.12F*patch+.045F*std::sin(x0*.31F+z0*.17F);
   const bool plaza=(x>=-5&&x<=5&&z>=-5&&z<=5);
   const bool path=((std::abs(x)<=2&&std::abs(z)<40)||(std::abs(z)<=2&&std::abs(x)<40));
-  const float rr=plaza?.43F:(path?.48F:.20F),gg=plaza?.46F:(path?.37F:.48F),bb=plaza?.52F:(path?.28F:.24F);
+  const float rr=plaza?.43F:(path?.48F:.15F+.075F*patch),gg=plaza?.46F:(path?.37F:.39F+.12F*patch),bb=plaza?.52F:(path?.28F:.19F+.055F*patch);
   quad(terrainMesh,{x0,h00,z0},{x1,h10,z0},{x1,h11,z1},{x0,h01,z1},rr*shade,gg*shade,bb*shade);
  }
  for(int z=-44;z<=44;z+=8)for(int x=-44;x<=44;x+=8){
   if((x*x+z*z)<100||((x*13+z*7)%5)==0)continue;
   float h=terrain(float(x),float(z));
-  cube(landmarkMesh,float(x),h+.16F,float(z),.16F,.34F,.22F,.12F);
-  cube(landmarkMesh,float(x),h+.95F,float(z),.72F,.12F,.39F,.22F);
+  const float variation=float((x*17+z*31+997)%7)/100.0F;
+  ellipsoid(landmarkMesh,{float(x),h+.62F,float(z)},{.13F,.66F,.13F},.28F+variation,.16F+variation*.5F,.095F,.96F);
+  ellipsoid(landmarkMesh,{float(x),h+1.25F,float(z)},{.68F,.72F,.66F},.12F,.34F+variation,.18F,.94F);
+  ellipsoid(landmarkMesh,{float(x)-.22F,h+1.68F,float(z)+.08F},{.48F,.58F,.49F},.15F,.42F+variation,.20F,.92F);
+  ellipsoid(landmarkMesh,{float(x)+.23F,h+1.62F,float(z)-.12F},{.46F,.52F,.47F},.10F,.31F+variation,.16F,.94F);
  }
  // Central workshop tower and colorful roof.
  for(int level=0;level<4;++level)cube(landmarkMesh,0,terrain(0,0)+.55F+float(level)*.72F,0,.52F,.28F,.42F,.62F);
