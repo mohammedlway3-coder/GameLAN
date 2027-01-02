@@ -5,6 +5,11 @@ on:
     tags: ["v*"]
 permissions:
   contents: write
+
+# Only one release may publish assets and update the shared manifest at a time.
+concurrency:
+  group: gamelan-release-publisher
+  cancel-in-progress: false
 jobs:
   release:
     runs-on: ubuntu-latest
