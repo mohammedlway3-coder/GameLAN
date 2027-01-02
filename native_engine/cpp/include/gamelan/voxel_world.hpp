@@ -20,11 +20,13 @@ public:
  std::size_t size() const noexcept;
  bool empty() const noexcept;
  const Storage& entries() const noexcept;
+ std::uint64_t revision() const noexcept;
  bool assign(const Storage&);
 private:
  struct ColumnCoord final { int x; int z; friend bool operator==(const ColumnCoord&,const ColumnCoord&)=default; };
  struct ColumnHash final { std::size_t operator()(const ColumnCoord&) const noexcept; };
  Storage blocks_;
+ std::uint64_t revision_{0};
  std::unordered_map<ColumnCoord,std::set<int>,ColumnHash> columns_;
 };
 } // namespace gamelan

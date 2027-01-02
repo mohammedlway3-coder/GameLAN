@@ -2,6 +2,7 @@
 #include "gamelan/engine_runtime.hpp"
 #include "gamelan/material.hpp"
 #include "gamelan/voxel_world.hpp"
+#include "gamelan/voxel_raycast.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -16,8 +17,10 @@ namespace gamelan {
 namespace {
 struct V3 { float x, y, z; };
 struct Vertex { float x, y, z, r, g, b, nx, ny, nz, roughness, metallic, ao; };
-GLuint program = 0, buffer = 0, terrainBuffer = 0, landmarkBuffer = 0, vertexArray = 0;
-GLsizei terrainVertexCount = 0, landmarkVertexCount = 0;
+GLuint program = 0, buffer = 0, terrainBuffer = 0, landmarkBuffer = 0, blocksBuffer = 0, vertexArray = 0;
+GLsizei terrainVertexCount = 0, landmarkVertexCount = 0, blocksVertexCount = 0;
+std::uint64_t uploadedBlocksRevision = UINT64_MAX;
+std::vector<Vertex> blockMeshCache;
 GLint mvpLoc = -1, eyeLoc = -1, fogLoc = -1;
 V3 renderEye{0,0,0};
 float dayPhase = .22F;
@@ -63,7 +66,7 @@ bool init(){
  GLuint v=shader(GL_VERTEX_SHADER,vs),f=shader(GL_FRAGMENT_SHADER,fs);if(!v||!f)return false;
  program=glCreateProgram();glAttachShader(program,v);glAttachShader(program,f);glBindAttribLocation(program,0,"aPosition");glBindAttribLocation(program,1,"aColor");glLinkProgram(program);glDeleteShader(v);glDeleteShader(f);
  GLint ok=0;glGetProgramiv(program,GL_LINK_STATUS,&ok);if(!ok){glDeleteProgram(program);program=0;return false;}
- mvpLoc=glGetUniformLocation(program,"uMvp");eyeLoc=glGetUniformLocation(program,"uEye");fogLoc=glGetUniformLocation(program,"uFogColor");buffer=0;terrainBuffer=0;landmarkBuffer=0;glGenBuffers(1,&buffer);glGenVertexArrays(1,&vertexArray);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);return buffer!=0&&vertexArray!=0;
+ mvpLoc=glGetUniformLocation(program,"uMvp");eyeLoc=glGetUniformLocation(program,"uEye");fogLoc=glGetUniformLocation(program,"uFogColor");buffer=0;terrainBuffer=0;landmarkBuffer=0;blocksBuffer=0;glGenBuffers(1,&buffer);glGenBuffers(1,&blocksBuffer);glGenVertexArrays(1,&vertexArray);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);return buffer!=0&&blocksBuffer!=0&&vertexArray!=0;
 }
 void quad(std::vector<Vertex>&o,V3 a,V3 b,V3 c,V3 d,float r,float g,float bl,float roughness=.82F,float metallic=0.0F,float ao=1.0F){
  const V3 n=norm(cross(sub(b,a),sub(c,a)));
@@ -100,6 +103,20 @@ void uploadStatic(GLuint&handle,const std::vector<Vertex>&vertices,GLsizei&count
  glBindBuffer(GL_ARRAY_BUFFER,handle);
  glBufferData(GL_ARRAY_BUFFER,GLsizeiptr(vertices.size()*sizeof(Vertex)),vertices.data(),GL_STATIC_DRAW);
  count=GLsizei(vertices.size());
+}
+void rebuildBlockMeshIfNeeded(){
+ const std::uint64_t revision=blocks.revision();if(uploadedBlocksRevision==revision)return;
+ blockMeshCache.clear();blockMeshCache.reserve(36U*blocks.size());
+ for(const auto&entry:blocks.entries()){
+  const auto&b=entry.second;const auto&mat=BlockMaterialLibrary::get(b.material);
+  cube(blockMeshCache,float(b.x),terrain(float(b.x),float(b.z))+.5F+float(b.y-1),float(b.z),.5F,
+       mat.base_color[0],mat.base_color[1],mat.base_color[2],mat.roughness,mat.metallic,mat.ambient_occlusion);
+ }
+ if(!blocksBuffer)glGenBuffers(1,&blocksBuffer);
+ glBindBuffer(GL_ARRAY_BUFFER,blocksBuffer);
+ glBufferData(GL_ARRAY_BUFFER,GLsizeiptr(blockMeshCache.size()*sizeof(Vertex)),
+              blockMeshCache.empty()?nullptr:blockMeshCache.data(),GL_STATIC_DRAW);
+ blocksVertexCount=GLsizei(blockMeshCache.size());uploadedBlocksRevision=revision;
 }
 void drawDynamic(const std::vector<Vertex>&vertices,const std::array<float,16>&m){
  if(vertices.empty())return;
@@ -201,70 +218,23 @@ void set_android_camera_zoom(float distance) noexcept {cameraDistance=std::clamp
 void jump_android_player() noexcept {if(grounded){verticalVelocity=7.2F;grounded=false;}}
 void set_android_block_material(int material) noexcept {selectedMaterial=std::clamp(material,-1,4);}
 void tap_build_world(bool remove) noexcept {
- // The screen reticle is the center of the camera view. Cast from the active
- // camera through that reticle and stop at the first voxel/ground surface.
- V3 eye=cameraPosition;
- V3 direction;
- if(firstPerson){
-  direction={std::sin(cameraYaw)*std::cos(cameraPitch),
-             std::sin(cameraPitch),
-             -std::cos(cameraYaw)*std::cos(cameraPitch)};
-  eye=add(player,{0,1.62F,0});
- }else{
-  V3 target=add(player,{0,1.18F,0});
-  direction=norm(sub(target,eye));
- }
- direction=norm(direction);
- constexpr float maxReach=12.0F;
- constexpr float rayStep=.025F;
- int previousX=0,previousY=0,previousZ=0;
- bool havePrevious=false;
- bool found=false;
- int hitX=0,hitY=0,hitZ=0;
- int placeX=0,placeY=0,placeZ=0;
- for(float distance=rayStep;distance<=maxReach;distance+=rayStep){
-  const V3 point=add(eye,scale(direction,distance));
-  // Enforce the radius from the player as well as the ray's 12-block length.
-  const V3 fromPlayer=sub(point,player);
-  if(dot(fromPlayer,fromPlayer)>maxReach*maxReach)break;
-  const int x=int(std::floor(point.x+.5F));
-  const int z=int(std::floor(point.z+.5F));
-  const float ground=terrain(float(x),float(z));
-  // Check the ground crossing before converting to a voxel height, since a
-  // ray just below the terrain surface would otherwise produce y == 0.
-  if(point.y<=ground+.04F){
-   placeX=x;placeY=1;placeZ=z;
-   found=true;
-   break;
-  }
-  const int y=int(std::floor(point.y-ground))+1;
-  if(y<1||y>15)continue;
-  const auto* block=blocks.find(x,y,z);
-  if(block){
-   hitX=x;hitY=y;hitZ=z;
-   if(havePrevious){placeX=previousX;placeY=previousY;placeZ=previousZ;}
-   else {placeX=x;placeY=y+1;placeZ=z;}
-   found=true;
-   break;
-  }
-  previousX=x;previousY=y;previousZ=z;havePrevious=true;
- }
- if(!found)return;
- if(remove){
-  if(blocks.find(hitX,hitY,hitZ))blocks.erase(hitX,hitY,hitZ);
-  return;
- }
- if(selectedMaterial<0||placeY<1||placeY>15||blocks.size()>=1500)return;
- if(blocks.find(placeX,placeY,placeZ))return;
- const float candidateBottom=terrain(float(placeX),float(placeZ))+float(placeY-1);
- const float candidateTop=candidateBottom+1.0F;
- const bool intersectsPlayer=
-  std::abs(player.x-float(placeX))<.82F&&
-  std::abs(player.z-float(placeZ))<.82F&&
-  player.y+1.78F>candidateBottom+.015F&&
-  player.y<candidateTop-.015F;
- if(intersectsPlayer)return;
- blocks.insert({placeX,placeY,placeZ,selectedMaterial});
+ V3 eye=cameraPosition;V3 direction;
+ if(firstPerson){direction={std::sin(cameraYaw)*std::cos(cameraPitch),std::sin(cameraPitch),-std::cos(cameraYaw)*std::cos(cameraPitch)};eye=add(player,{0,1.62F,0});}
+ else {const V3 target=add(player,{0,1.18F,0});direction=norm(sub(target,eye));}
+ const VoxelRayHit hit=raycast_voxels(blocks,{eye.x,eye.y,eye.z,direction.x,direction.y,direction.z},12.0F,
+  +[](float x,float z) noexcept{return terrain(x,z);});
+ if(!hit.hit)return;
+ const V3 hitPoint=add(eye,scale(direction,hit.distance)),offset=sub(hitPoint,player);
+ if(dot(offset,offset)>144.0F)return;
+ if(remove){if(!hit.ground)blocks.erase(hit.voxel.x,hit.voxel.y,hit.voxel.z);return;}
+ if(selectedMaterial<0||blocks.size()>=1500)return;
+ const VoxelCoord place=hit.ground?hit.voxel:(hit.has_previous?hit.previous:VoxelCoord{hit.voxel.x,hit.voxel.y+1,hit.voxel.z});
+ if(place.y<1||place.y>15||blocks.find(place.x,place.y,place.z))return;
+ const float bottom=terrain(float(place.x),float(place.z))+float(place.y-1),top=bottom+1.0F;
+ const bool intersects=std::abs(player.x-float(place.x))<.82F&&std::abs(player.z-float(place.z))<.82F&&
+  player.y+1.78F>bottom+.015F&&player.y<top-.015F;
+ if(intersects)return;
+ blocks.insert({place.x,place.y,place.z,selectedMaterial});
 }
 std::string save_android_world() {
  std::ostringstream out;
@@ -280,7 +250,7 @@ bool load_android_world(const std::string&data) noexcept {
   VoxelWorld restored;restored.reserve(count);
   for(std::size_t i=0;i<count;++i){VoxelBlock b{};if(!(in>>b.x>>b.y>>b.z>>b.material))return false;if(std::abs(b.x)>100000||std::abs(b.z)>100000||b.y<1||b.y>15||b.material<0||b.material>4)return false;if(!restored.insert(b))return false;}
   std::string extra;if(in>>extra)return false;
-  blocks=std::move(restored);player={px,py,pz};yaw=loadedYaw;pitch=std::clamp(loadedPitch,-1.05F,.78F);cameraDistance=std::clamp(loadedZoom,1.25F,18.0F);smoothedCameraDistance=cameraDistance;firstPerson=loadedFirst;horizontalVelocity={0,0,0};return true;
+  blocks=std::move(restored);uploadedBlocksRevision=UINT64_MAX;player={px,py,pz};yaw=loadedYaw;pitch=std::clamp(loadedPitch,-1.05F,.78F);cameraDistance=std::clamp(loadedZoom,1.25F,18.0F);smoothedCameraDistance=cameraDistance;firstPerson=loadedFirst;horizontalVelocity={0,0,0};return true;
  }catch(...){return false;}
 }
 void render_android_frame() noexcept {
@@ -332,14 +302,8 @@ void render_android_frame() noexcept {
  }
  bindAndDraw(terrainBuffer,terrainVertexCount,m);
  bindAndDraw(landmarkBuffer,landmarkVertexCount,m);
- for(const auto&entry:blocks.entries()){const auto&b=entry.second;
-  const float dx=float(b.x)-player.x,dz=float(b.z)-player.z;
-  if(dx*dx+dz*dz>6400.0F)continue;
-  const auto&material=BlockMaterialLibrary::get(b.material);
-  cube(world,float(b.x),terrain(float(b.x),float(b.z))+.5F+float(b.y-1),float(b.z),.5F,
-       material.base_color[0],material.base_color[1],material.base_color[2],
-       material.roughness,material.metallic,material.ambient_occlusion);
- }
  drawDynamic(world,m);
+ rebuildBlockMeshIfNeeded();
+ bindAndDraw(blocksBuffer,blocksVertexCount,m);
 }
 }

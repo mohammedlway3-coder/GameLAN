@@ -1,10 +1,13 @@
 #include "gamelan/engine_runtime.hpp"
 #include "gamelan/material.hpp"
 #include "gamelan/voxel_world.hpp"
+#include "gamelan/voxel_raycast.hpp"
 
 #include <cassert>
 #include <cmath>
 #include <stdexcept>
+
+namespace { float flat_terrain(float,float){return 0.0F;} }
 
 int main() {
     gamelan::EngineRuntime runtime;
@@ -42,6 +45,8 @@ int main() {
     assert(world.insert({-5, 2, 8, 1}));
     assert(!world.insert({2, 4, -3, 3}));
     assert(world.size() == 3);
+    const auto inserted_revision=world.revision();
+    assert(inserted_revision>=3);
     assert(world.find(2, 1, -3) != nullptr);
     assert(world.find(2, 4, -3)->material == 2);
     assert(world.highest_at(2, -3)->y == 4);
@@ -49,11 +54,25 @@ int main() {
     assert(world.erase(2, 4, -3));
     assert(world.highest_at(2, -3)->y == 1);
     assert(!world.erase(2, 4, -3));
+    assert(world.revision()==inserted_revision+1);
     gamelan::VoxelWorld::Storage snapshot;
     snapshot.emplace(gamelan::VoxelCoord{7, 3, 9}, gamelan::VoxelBlock{7, 3, 9, 4});
     assert(world.assign(snapshot));
     assert(world.size() == 1 && world.highest_at(7, 9)->material == 4);
     world.clear();
     assert(world.empty() && world.highest_at(7, 9) == nullptr);
+    gamelan::VoxelWorld ray_world;
+    assert(ray_world.insert({3,2,0,1}));
+    const auto hit=gamelan::raycast_voxels(ray_world,{0,1.5F,0,1,0,0},8,flat_terrain);
+    assert(hit.hit&&!hit.ground);
+    assert((hit.voxel==gamelan::VoxelCoord{3,2,0}));
+    assert(hit.has_previous&&(hit.previous==gamelan::VoxelCoord{2,2,0}));
+    assert(std::abs(hit.distance-2.5F)<1.0e-4F);
+    const auto short_ray=gamelan::raycast_voxels(ray_world,{0,1.5F,0,1,0,0},1,flat_terrain);
+    assert(!short_ray.hit);
+    const auto ground_hit=gamelan::raycast_voxels(ray_world,{0,0.5F,0,0,-1,0},2,flat_terrain);
+    assert(ground_hit.hit&&ground_hit.ground);
+    const auto invalid_ray=gamelan::raycast_voxels(ray_world,{0,0,0,0,0,0},2,flat_terrain);
+    assert(!invalid_ray.hit);
     return 0;
 }
