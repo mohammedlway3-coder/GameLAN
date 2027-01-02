@@ -1,6 +1,7 @@
 #include "gamelan/engine_runtime.hpp"
 #include "gamelan/material.hpp"
 #include "gamelan/voxel_world.hpp"
+#include "gamelan/voxel_collision.hpp"
 #include "gamelan/voxel_raycast.hpp"
 #include "gamelan/physics_world.hpp"
 
@@ -63,6 +64,34 @@ int main() {
     assert(world.size() == 1 && world.highest_at(7, 9)->material == 4);
     world.clear();
     assert(world.empty() && world.highest_at(7, 9) == nullptr);
+    // Shape-aware support and collision contracts.
+    const gamelan::VoxelBlock cube_block{0,1,0,0,0,0};
+    assert(std::abs(gamelan::voxel_surface_height(cube_block,0,0,0)-1.0F)<1.0e-5F);
+    assert(gamelan::voxel_overlaps_player(cube_block,0,.2F,0,1.78F,0));
+    assert(!gamelan::voxel_overlaps_player(cube_block,0,1.1F,0,1.78F,0));
+
+    const gamelan::VoxelBlock stair{0,1,0,0,1,0};
+    assert(std::abs(gamelan::voxel_surface_height(stair,0,-.25F,0)-1.0F)<1.0e-5F);
+    assert(std::abs(gamelan::voxel_surface_height(stair,0,.25F,0)-.5F)<1.0e-5F);
+    const gamelan::VoxelBlock rotated_stair{0,1,0,0,1,1};
+    assert(std::abs(gamelan::voxel_surface_height(rotated_stair,-.25F,0,0)-1.0F)<1.0e-5F);
+    assert(std::abs(gamelan::voxel_surface_height(rotated_stair,.25F,0,0)-.5F)<1.0e-5F);
+
+    const gamelan::VoxelBlock slope{0,1,0,0,2,0};
+    assert(std::abs(gamelan::voxel_surface_height(slope,0,-.5F,0)-1.0F)<1.0e-5F);
+    assert(std::abs(gamelan::voxel_surface_height(slope,0,.5F,0))<1.0e-5F);
+    const gamelan::VoxelBlock corner{0,1,0,0,3,0};
+    assert(std::abs(gamelan::voxel_surface_height(corner,-.25F,-.25F,0)-1.0F)<1.0e-5F);
+    assert(std::abs(gamelan::voxel_surface_height(corner,.25F,-.25F,0)-.5F)<1.0e-5F);
+
+    const gamelan::VoxelBlock ladder{0,1,0,0,4,0};
+    assert(gamelan::voxel_is_climbable(ladder));
+    assert(!std::isfinite(gamelan::voxel_surface_height(ladder,0,0,0)));
+    const gamelan::VoxelBlock lantern{0,1,0,0,5,0};
+    assert(gamelan::voxel_emits_light(lantern));
+    assert(std::abs(gamelan::voxel_surface_height(lantern,0,0,0)-.92F)<1.0e-5F);
+    assert(!std::isfinite(gamelan::voxel_surface_height(lantern,.3F,0,0)));
+
     gamelan::VoxelWorld ray_world;
     assert(ray_world.insert({3,2,0,1}));
     const auto hit=gamelan::raycast_voxels(ray_world,{0,1.5F,0,1,0,0},8,flat_terrain);
