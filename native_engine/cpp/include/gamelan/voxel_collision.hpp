@@ -46,10 +46,23 @@ inline float voxel_surface_height(const VoxelBlock& block, float world_x,
     return terrain_base + static_cast<float>(block.y - 1) + height;
 }
 
+inline float voxel_player_surface_height(const VoxelBlock& block, float world_x,
+                                            float world_z, float terrain_base,
+                                            float radius = 0.32F) noexcept {
+    float surface = voxel_surface_height(block, world_x, world_z, terrain_base);
+    for (float dx : {-radius, radius}) {
+        for (float dz : {-radius, radius}) {
+            surface = std::max(surface,
+                voxel_surface_height(block, world_x + dx, world_z + dz, terrain_base));
+        }
+    }
+    return surface;
+}
+
 inline bool voxel_overlaps_player(const VoxelBlock& block, float world_x,
                                   float feet_y, float world_z,
                                   float player_height, float terrain_base) noexcept {
-    const float top = voxel_surface_height(block, world_x, world_z, terrain_base);
+    const float top = voxel_player_surface_height(block, world_x, world_z, terrain_base);
     if (!std::isfinite(top)) return false;
     const float bottom = terrain_base + static_cast<float>(block.y - 1);
     return feet_y + player_height > bottom + 0.015F && feet_y < top - 0.015F;
