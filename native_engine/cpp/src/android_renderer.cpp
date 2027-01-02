@@ -108,11 +108,7 @@ float terrain(float x,float z);
 void rebuildBlockMeshIfNeeded(){
  const std::uint64_t revision=blocks.revision();if(uploadedBlocksRevision==revision)return;
  blockMeshCache.clear();blockMeshCache.reserve(36U*blocks.size());
- for(const auto&entry:blocks.entries()){
-  const auto&b=entry.second;const auto&mat=BlockMaterialLibrary::get(b.material);
-  cube(blockMeshCache,float(b.x),terrain(float(b.x),float(b.z))+.5F+float(b.y-1),float(b.z),.5F,
-       mat.base_color[0],mat.base_color[1],mat.base_color[2],mat.roughness,mat.metallic,mat.ambient_occlusion);
- }
+ for(const auto&entry:blocks.entries())exposedVoxel(blockMeshCache,blocks,entry.second);
  if(!blocksBuffer)glGenBuffers(1,&blocksBuffer);
  glBindBuffer(GL_ARRAY_BUFFER,blocksBuffer);
  glBufferData(GL_ARRAY_BUFFER,GLsizeiptr(blockMeshCache.size()*sizeof(Vertex)),
@@ -126,6 +122,19 @@ void drawDynamic(const std::vector<Vertex>&vertices,const std::array<float,16>&m
  bindAndDraw(buffer,GLsizei(vertices.size()),m);
 }
 float terrain(float x,float z){return .055F*std::sin(x*.12F)*std::cos(z*.10F)+.025F*std::sin((x+z)*.16F); }
+void exposedVoxel(std::vector<Vertex>&out,const VoxelWorld&world,const VoxelBlock&b){
+ const float x0=float(b.x)-.5F,x1=float(b.x)+.5F,z0=float(b.z)-.5F,z1=float(b.z)+.5F;
+ const float y0=terrain(float(b.x),float(b.z))+float(b.y-1),y1=y0+1.0F;
+ const auto&m=BlockMaterialLibrary::get(b.material);
+ const float r=m.base_color[0],g=m.base_color[1],bl=m.base_color[2];
+ const float rough=m.roughness,metal=m.metallic,ao=m.ambient_occlusion;
+ if(!world.find(b.x,b.y,b.z+1))quad(out,{x0,y0,z1},{x1,y0,z1},{x1,y1,z1},{x0,y1,z1},r,g,bl,rough,metal,ao);
+ if(!world.find(b.x,b.y,b.z-1))quad(out,{x1,y0,z0},{x0,y0,z0},{x0,y1,z0},{x1,y1,z0},r,g,bl,rough,metal,ao);
+ if(!world.find(b.x-1,b.y,b.z))quad(out,{x0,y0,z0},{x0,y0,z1},{x0,y1,z1},{x0,y1,z0},r,g,bl,rough,metal,ao);
+ if(!world.find(b.x+1,b.y,b.z))quad(out,{x1,y0,z1},{x1,y0,z0},{x1,y1,z0},{x1,y1,z1},r,g,bl,rough,metal,ao);
+ if(!world.find(b.x,b.y+1,b.z))quad(out,{x0,y1,z1},{x1,y1,z1},{x1,y1,z0},{x0,y1,z0},r,g,bl,rough,metal,ao);
+ if(!world.find(b.x,b.y-1,b.z))quad(out,{x0,y0,z0},{x1,y0,z0},{x1,y0,z1},{x0,y0,z1},r,g,bl,rough,metal,ao);
+}
 void buildStaticWorld(){
  terrainMesh.clear(); landmarkMesh.clear(); terrainMesh.reserve(96U*96U*6U); landmarkMesh.reserve(200U*36U);
  constexpr int extent=48;
