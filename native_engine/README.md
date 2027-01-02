@@ -15,7 +15,7 @@ GameLAN currently starts with **Blockworks**, a native 3D open-world building sa
 
 - Jolt Physics 5.4.0 is pinned and built as the native rigid-body backend.
 - Jolt drives the player body and static voxel collision bodies, with separate static/moving collision layers, fixed-step updates, and a bounded worker pool.
-- The current OpenGL ES renderer uses a Filament-inspired GGX / Cook-Torrance PBR model (Fresnel, Smith geometry, roughness, metallic response, AO, fog, and tone mapping). It is not yet the Filament runtime.
+- The current OpenGL ES renderer uses a Filament-inspired GGX / Cook-Torrance PBR model (Fresnel, Smith geometry, roughness, metallic response, AO, animated sun direction/color, time-varying ambient and fog, and tone mapping). It is not yet the Filament runtime.
 - Voxel meshes are cached until the world revision changes, and faces hidden between adjacent blocks are removed.
 - Voxel targeting uses grid DDA traversal rather than repeated tiny ray steps.
 
