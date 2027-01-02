@@ -15,9 +15,9 @@ inline void voxel_local_xz(const VoxelBlock& block, float world_x, float world_z
     const float dx = world_x - static_cast<float>(block.x);
     const float dz = world_z - static_cast<float>(block.z);
     switch ((block.rotation % 4 + 4) % 4) {
-        case 1: x = dz;  z = -dx; break;
+        case 1: x = -dz; z = dx; break;
         case 2: x = -dx; z = -dz; break;
-        case 3: x = -dz; z = dx; break;
+        case 3: x = dz;  z = -dx; break;
         default: x = dx; z = dz; break;
     }
 }
