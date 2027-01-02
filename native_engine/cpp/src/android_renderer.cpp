@@ -160,7 +160,7 @@ void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds
  const float inputLength=std::sqrt(dot(desired,desired));
  if(inputLength>1.0F)desired=scale(desired,1.0F/inputLength);
  const float moveSpeed=6.0F;
- auto overlapsBlock=[&](float px,float py,float pz,const Block&block){
+ auto overlapsBlock=[&](float px,float py,float pz,const VoxelBlock&block){
   const float blockBottom=terrain(float(block.x),float(block.z))+float(block.y-1);
   const float blockTop=blockBottom+1.0F;
   const bool horizontal=std::abs(px-float(block.x))<.82F&&std::abs(pz-float(block.z))<.82F;
