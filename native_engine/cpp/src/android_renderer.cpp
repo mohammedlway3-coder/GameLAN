@@ -183,7 +183,7 @@ void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds
   verticalVelocity-=19.0F*fixedDt;
   const float previousY=player.y;
   player.y+=verticalVelocity*fixedDt;
-  for(const auto&block:blocks){
+  for(const auto&entry:blocks.entries()){const auto&block=entry.second;
    if(std::abs(player.x-float(block.x))<.78F&&std::abs(player.z-float(block.z))<.78F){
     const float top=terrain(float(block.x),float(block.z))+float(block.y);
     if(previousY>=top-.04F&&player.y<=top&&verticalVelocity<=0.0F)floor=std::max(floor,top);
