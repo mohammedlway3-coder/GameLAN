@@ -99,7 +99,7 @@ void ellipsoid(std::vector<Vertex>&out,V3 center,V3 radii,float r,float g,float 
  auto point=[&](float latitude,float longitude){
   const float cl=std::cos(latitude),sl=std::sin(latitude),co=std::cos(longitude),so=std::sin(longitude);
   V3 local{radii.x*cl*co,radii.y*sl,radii.z*cl*so};
-  return V3{center.x+local.x*ca,center.y+local.y,center.z+local.z};
+  return V3{center.x+local.x*ca+local.z*sa,center.y+local.y,center.z-local.x*sa+local.z*ca};
  };
  auto normal=[&](float latitude,float longitude){
   const float cl=std::cos(latitude),sl=std::sin(latitude),co=std::cos(longitude),so=std::sin(longitude);
