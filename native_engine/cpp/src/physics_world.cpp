@@ -66,9 +66,9 @@ struct PhysicsWorld::Impl final {
     BroadPhaseLayers broad_phase;
     ObjectVsBroadPhase object_vs_broad_phase;
     ObjectLayerPair object_layer_pair;
-    JPH::PhysicsSystem physics;
-    JPH::TempAllocatorImpl temporary_allocator{4 * 1024 * 1024};
-    JPH::JobSystemThreadPool jobs{JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers, 2};
+    std::unique_ptr<JPH::PhysicsSystem> physics;
+    std::unique_ptr<JPH::TempAllocatorImpl> temporary_allocator;
+    std::unique_ptr<JPH::JobSystemThreadPool> jobs;
     JPH::BodyInterface* bodies{nullptr};
     std::unordered_map<PhysicsBodyHandle, JPH::BodyID> handles;
     PhysicsBodyHandle next_handle{1};
@@ -80,10 +80,14 @@ struct PhysicsWorld::Impl final {
         constexpr JPH::uint max_bodies = 4096;
         constexpr JPH::uint max_body_pairs = 8192;
         constexpr JPH::uint max_contact_constraints = 4096;
-        physics.Init(max_bodies, 0, max_body_pairs, max_contact_constraints,
-                     broad_phase, object_vs_broad_phase, object_layer_pair);
-        physics.SetGravity(JPH::Vec3(0.0F, -19.0F, 0.0F));
-        bodies = &physics.GetBodyInterface();
+        temporary_allocator = std::make_unique<JPH::TempAllocatorImpl>(4 * 1024 * 1024);
+        jobs = std::make_unique<JPH::JobSystemThreadPool>(
+            JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers, 2);
+        physics = std::make_unique<JPH::PhysicsSystem>();
+        physics->Init(max_bodies, 0, max_body_pairs, max_contact_constraints,
+                      broad_phase, object_vs_broad_phase, object_layer_pair);
+        physics->SetGravity(JPH::Vec3(0.0F, -19.0F, 0.0F));
+        bodies = &physics->GetBodyInterface();
         ready = true;
         return true;
     }
@@ -91,6 +95,9 @@ struct PhysicsWorld::Impl final {
     void stop() noexcept {
         clear();
         bodies = nullptr;
+        physics.reset();
+        jobs.reset();
+        temporary_allocator.reset();
         ready = false;
     }
 
@@ -195,7 +202,7 @@ bool PhysicsWorld::step(float delta_seconds) noexcept {
     if (!initialized() || !std::isfinite(delta_seconds) ||
         delta_seconds <= 0.0F || delta_seconds > 0.25F) return false;
     const JPH::EPhysicsUpdateError result =
-        impl_->physics.Update(delta_seconds, 1, &impl_->temporary_allocator, &impl_->jobs);
+        impl_->physics->Update(delta_seconds, 1, impl_->temporary_allocator.get(), impl_->jobs.get());
     return result == JPH::EPhysicsUpdateError::None;
 }
 
