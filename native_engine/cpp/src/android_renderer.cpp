@@ -223,6 +223,7 @@ void buildStreamedWorld(){
  for(int side=-1;side<=1;side+=2){const float x=float(side)*7.0F,z=4.0F;cube(landmarkMesh,x,.72F,z,.62F,.72F,.36F,.18F);cube(landmarkMesh,x,1.48F,z,.70F,.92F,.76F,.28F);cube(landmarkMesh,x,2.08F,z,.76F,.30F,.16F,.12F);}
  uploadStatic(terrainBuffer,terrainMesh,terrainVertexCount);uploadStatic(landmarkBuffer,landmarkMesh,landmarkVertexCount);
 }
+bool touchingLadder(){for(const auto&entry:blocks.entries()){const auto&b=entry.second;if(b.shape!=4)continue;if(std::abs(player.x-float(b.x))>.94F||std::abs(player.z-float(b.z))>.94F)continue;const float bottom=terrain(float(b.x),float(b.z))+float(b.y-1),top=bottom+1.0F;if(player.y+1.8F>bottom-.25F&&player.y<top+.45F)return true;}return false;}
 float supportHeight(float px,float pz){
  float floor=terrain(px,pz);
  const int cx=int(std::floor(px+.5F)),cz=int(std::floor(pz+.5F));
