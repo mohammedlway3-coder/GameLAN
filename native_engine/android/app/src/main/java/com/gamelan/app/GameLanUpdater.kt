@@ -17,7 +17,7 @@ internal class GameLanUpdater(private val a:Activity,private val status:(String)
   val m=manifest();val target=m.getLong("versionCode");val installed=packageInfo();val current=if(Build.VERSION.SDK_INT>=28)installed.longVersionCode else installed.versionCode.toLong()
   if(target<=current){show("GameLAN is up to date (build $current).");return@Thread}
   val apkUrl=releaseUrl(m.getString("apkUrl"));val apkHash=hashText(m.getString("sha256"));val apkSize=m.getLong("sizeBytes");require(apkSize in 1..MAX)
-  val dir=File(a.filesDir,"updates").apply{mkdirs()};val apk=File(dir,"gamelan-$target.apk");var deltaUsed=false
+  val dir=File(a.filesDir,"updates").apply{mkdirs()};val apk=File(dir,"gamelan-$target.apk");var deltaUsed=false;var deltaFailure:String?=null
   val delta=m.optJSONObject("delta")
   if(delta!=null&&delta.optLong("fromVersionCode",-1)==current)try{
    val base=File(a.applicationInfo.sourceDir);val baseHash=hashText(delta.getString("fromSha256"))
@@ -27,8 +27,8 @@ internal class GameLanUpdater(private val a:Activity,private val status:(String)
     download(releaseUrl(delta.getString("deltaUrl")),patch,size);require(sha(patch)==hashText(delta.getString("deltaSha256")))
     ApkDeltaPatcher.apply(base,patch,apk);patch.delete();require(sha(apk)==apkHash);deltaUsed=true
    }
-  }catch(_:Exception){apk.delete()}
-  if(!deltaUsed){show("Downloading full update…");download(apkUrl,apk,apkSize);require(sha(apk)==apkHash){"Full APK checksum mismatch"}}
+  }catch(e:Exception){apk.delete();File(dir,"update.gdlt").delete();deltaFailure=e.message?:e.javaClass.simpleName}
+  if(!deltaUsed){show(if(deltaFailure==null)"Downloading full update…" else "Delta unavailable ($deltaFailure). Downloading full app…");download(apkUrl,apk,apkSize);require(sha(apk)==apkHash){"Full APK checksum mismatch"} }
   verifyApk(apk,target);show("Update ready. Opening Android installer…");install(apk)
  }catch(e:Exception){show("Update failed: ${e.message?:e.javaClass.simpleName}")}}.start()}
  private fun manifest():JSONObject{val c=URL(MANIFEST).openConnection() as HttpURLConnection;c.connectTimeout=12000;c.readTimeout=15000;c.instanceFollowRedirects=false
@@ -36,7 +36,7 @@ internal class GameLanUpdater(private val a:Activity,private val status:(String)
  private fun releaseUrl(raw:String):String{val u=Uri.parse(raw);val ok=Regex("^/mohammedlway3-coder/GameLAN/releases/download/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$").matches(u.encodedPath.orEmpty())
   require(u.scheme=="https"&&u.host.equals("github.com",true)&&u.port in listOf(-1,443)&&u.userInfo==null&&u.query==null&&u.fragment==null&&ok){"Untrusted release URL"};return u.toString()}
  private fun download(url:String,file:File,size:Long){require(size in 1..MAX);val part=File(file.parentFile,file.name+".part");part.delete();val c=URL(url).openConnection() as HttpURLConnection;c.connectTimeout=15000;c.readTimeout=30000;c.instanceFollowRedirects=true
-  try{require(c.responseCode in 200..299){"Download HTTP ${c.responseCode}"};require(c.url.protocol=="https"&&c.url.host.lowercase() in setOf("github.com","release-assets.githubusercontent.com","objects.githubusercontent.com"))
+  try{require(c.responseCode in 200..299){"Download HTTP ${c.responseCode}"};require(c.url.protocol=="https"&&(c.url.host.equals("github.com",true)||c.url.host.lowercase().endsWith(".githubusercontent.com")))
    c.inputStream.use{i->FileOutputStream(part).use{o->val b=ByteArray(65536);var total=0L;while(true){val n=i.read(b);if(n<0)break;total+=n;require(total<=size);o.write(b,0,n)};o.fd.sync();require(total==size){"Incomplete download"}}}
    file.delete();check(part.renameTo(file))
   }catch(e:Exception){part.delete();throw e}finally{c.disconnect()}}
