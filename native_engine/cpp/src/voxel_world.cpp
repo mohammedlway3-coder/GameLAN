@@ -42,35 +42,14 @@ VoxelBlock* VoxelWorld::find(int x, int y, int z) noexcept {
 }
 
 const VoxelBlock* VoxelWorld::highest_at(int x, int z) const noexcept {
-    const VoxelBlock* result = nullptr;
-    for (int y = std::numeric_limits<int>::min(); y < std::numeric_limits<int>::max(); ++y) {
-        const auto* block = find(x, y, z);
-        if (block) result = block;
-        if (result && y >= result->y) break;
-    }
-    if (result) return result;
-    // Sparse columns need not start at y=1. Scan entries as a fallback.
-    for (const auto& [coord, block] : blocks_) {
-        if (coord.x == x && coord.z == z && (!result || block.y > result->y)) result = &block;
-    }
-    return result;
+    const auto column = columns_.find(ColumnCoord{x, z});
+    if (column == columns_.end() || column->second.empty()) return nullptr;
+    return find(x, *column->second.rbegin(), z);
 }
 
-void VoxelWorld::clear() noexcept { blocks_.clear(); }
-void VoxelWorld::reserve(std::size_t count) { blocks_.reserve(count); }
-std::size_t VoxelWorld::size() const noexcept { return blocks_.size(); }
-bool VoxelWorld::empty() const noexcept { return blocks_.empty(); }
-const VoxelWorld::Storage& VoxelWorld::entries() const noexcept { return blocks_; }
-
-bool VoxelWorld::assign(const Storage& entries) {
-    Storage replacement;
-    replacement.reserve(entries.size());
-    for (const auto& [coord, block] : entries) {
-        if (coord.x != block.x || coord.y != block.y || coord.z != block.z) return false;
-        if (!replacement.emplace(coord, block).second) return false;
-    }
-    blocks_.swap(replacement);
-    return true;
+std::size_t VoxelWorld::ColumnHash::operator()(const ColumnCoord& c) const noexcept {
+    const auto x = mix(static_cast<std::uint32_t>(c.x));
+    const auto z = mix(static_cast<std::uint32_t>(c.z) + UINT64_C(0x9e3779b9));
+    return static_cast<std::size_t>(x ^ (z << 1U));
 }
 
-} // namespace gamelan
