@@ -157,7 +157,6 @@ void drawDynamic(const std::vector<Vertex>&vertices,const std::array<float,16>&m
 }
 float terrain(float,float){return 0.0F;}
 int worldHash(int x,int z) noexcept {std::uint32_t h=std::uint32_t(x)*0x8da6b343U^std::uint32_t(z)*0xd8163841U;h^=h>>13U;h*=0x85ebca6bU;h^=h>>16U;return int(h&0x7fffffffU);}
-float smoothNoise(float x,float z){return std::sin(x*.075F)*std::cos(z*.061F)*.5F+std::sin((x+z)*.19F)*std::cos((z-x)*.13F)*.22F;}
 int surfaceHeight(int,int){return 0;}
 void appendTerrainColumn(std::vector<Vertex>&out,int x,int z){
  const int h=surfaceHeight(x,z);const float x0=float(x)-.5F,x1=float(x)+.5F,z0=float(z)-.5F,z1=float(z)+.5F,top=float(h),tint=float(worldHash(x,z)%13)/100.0F;
