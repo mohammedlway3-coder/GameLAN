@@ -2,6 +2,7 @@
 #include "gamelan/engine_runtime.hpp"
 #include "gamelan/material.hpp"
 #include "gamelan/voxel_world.hpp"
+#include "gamelan/voxel_collision.hpp"
 #include "gamelan/voxel_raycast.hpp"
 #include "gamelan/physics_world.hpp"
 #include <algorithm>
@@ -133,7 +134,7 @@ void ellipsoid(std::vector<Vertex>&out,V3 center,V3 radii,float r,float g,float 
 }
 void bindAndDraw(GLuint handle,GLsizei count,const std::array<float,16>&m){
  if(!handle||count<=0)return;
- glUseProgram(program);glUniformMatrix4fv(mvpLoc,1,GL_FALSE,m.data());glUniform3f(eyeLoc,renderEye.x,renderEye.y,renderEye.z);const float sunWave=std::sin(dayPhase*2.0F*pi),daylight=std::clamp(.5F+.5F*sunWave,0.0F,1.0F),horizon=1.0F-std::min(1.0F,std::abs(sunWave)*2.0F);const V3 sun=norm({-.42F,sunWave,.36F});glUniform3f(sunDirectionLoc,sun.x,sun.y,sun.z);glUniform3f(sunColorLoc,.28F+.92F*daylight+.32F*horizon,.32F+.88F*daylight+.20F*horizon,.48F+.72F*daylight+.08F*horizon);glUniform3f(ambientColorLoc,.025F+.105F*daylight+.035F*horizon,.035F+.12F*daylight+.025F*horizon,.075F+.15F*daylight+.015F*horizon);glUniform3f(fogLoc,.004F+.34F*daylight+.13F*horizon,.006F+.43F*daylight+.12F*horizon,.018F+.56F*daylight+.07F*horizon);std::array<float,64> lightData{};int lightCount=0;for(const auto&entry:blocks.entries()){const auto&b=entry.second;if(b.shape==5&&lightCount<maxLanternLights){const int i=lightCount++*4;lightData[std::size_t(i)]=float(b.x);lightData[std::size_t(i+1)]=terrain(float(b.x),float(b.z))+float(b.y)-.12F;lightData[std::size_t(i+2)]=float(b.z);lightData[std::size_t(i+3)]=3.8F;}}glUniform1i(lightCountLoc,lightCount);if(lightCount>0)glUniform4fv(lightsLoc,lightCount,lightData.data());glBindVertexArray(vertexArray);glBindBuffer(GL_ARRAY_BUFFER,handle);
+ glUseProgram(program);glUniformMatrix4fv(mvpLoc,1,GL_FALSE,m.data());glUniform3f(eyeLoc,renderEye.x,renderEye.y,renderEye.z);const float sunWave=std::sin(dayPhase*2.0F*pi),daylight=std::clamp(.5F+.5F*sunWave,0.0F,1.0F),horizon=1.0F-std::min(1.0F,std::abs(sunWave)*2.0F);const V3 sun=norm({-.42F,sunWave,.36F});glUniform3f(sunDirectionLoc,sun.x,sun.y,sun.z);glUniform3f(sunColorLoc,.28F+.92F*daylight+.32F*horizon,.32F+.88F*daylight+.20F*horizon,.48F+.72F*daylight+.08F*horizon);glUniform3f(ambientColorLoc,.025F+.105F*daylight+.035F*horizon,.035F+.12F*daylight+.025F*horizon,.075F+.15F*daylight+.015F*horizon);glUniform3f(fogLoc,.004F+.34F*daylight+.13F*horizon,.006F+.43F*daylight+.12F*horizon,.018F+.56F*daylight+.07F*horizon);std::array<float,64> lightData{};int lightCount=0;for(const auto&entry:blocks.entries()){const auto&b=entry.second;if(voxel_emits_light(b)&&lightCount<maxLanternLights){const int i=lightCount++*4;lightData[std::size_t(i)]=float(b.x);lightData[std::size_t(i+1)]=terrain(float(b.x),float(b.z))+float(b.y)-.12F;lightData[std::size_t(i+2)]=float(b.z);lightData[std::size_t(i+3)]=3.8F;}}glUniform1i(lightCountLoc,lightCount);if(lightCount>0)glUniform4fv(lightsLoc,lightCount,lightData.data());glBindVertexArray(vertexArray);glBindBuffer(GL_ARRAY_BUFFER,handle);
  glEnableVertexAttribArray(0);glEnableVertexAttribArray(1);glEnableVertexAttribArray(2);glEnableVertexAttribArray(3);
  glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(Vertex),nullptr);
  glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,sizeof(Vertex),reinterpret_cast<void*>(sizeof(float)*3));
@@ -168,9 +169,14 @@ void drawDynamic(const std::vector<Vertex>&vertices,const std::array<float,16>&m
  glBufferData(GL_ARRAY_BUFFER,GLsizeiptr(vertices.size()*sizeof(Vertex)),vertices.data(),GL_STREAM_DRAW);
  bindAndDraw(buffer,GLsizei(vertices.size()),m);
 }
-float terrain(float,float){return 0.0F;}
+float terrain(float x,float z){
+ const float a=std::sin(x*.085F)*std::cos(z*.072F);
+ const float b=std::sin((x+z)*.155F)*.42F;
+ const float c=std::cos(x*.031F-z*.028F)*1.35F;
+ return std::round(a*2.15F+b+c);
+}
 int worldHash(int x,int z) noexcept {std::uint32_t h=std::uint32_t(x)*0x8da6b343U^std::uint32_t(z)*0xd8163841U;h^=h>>13U;h*=0x85ebca6bU;h^=h>>16U;return int(h&0x7fffffffU);}
-int surfaceHeight(int,int){return 0;}
+int surfaceHeight(int x,int z){return int(terrain(float(x),float(z)));}
 void appendTerrainColumn(std::vector<Vertex>&out,int x,int z){
  const int h=surfaceHeight(x,z);const float x0=float(x)-.5F,x1=float(x)+.5F,z0=float(z)-.5F,z1=float(z)+.5F,top=float(h),tint=float(worldHash(x,z)%13)/100.0F;
  const float gr=.20F+tint,gg=.43F+tint,gb=.16F,dr=.34F+tint,dg=.22F+tint*.5F,db=.12F;
@@ -223,14 +229,23 @@ void buildStreamedWorld(){
  for(int side=-1;side<=1;side+=2){const float x=float(side)*7.0F,z=4.0F;cube(landmarkMesh,x,.72F,z,.62F,.72F,.36F,.18F);cube(landmarkMesh,x,1.48F,z,.70F,.92F,.76F,.28F);cube(landmarkMesh,x,2.08F,z,.76F,.30F,.16F,.12F);}
  uploadStatic(terrainBuffer,terrainMesh,terrainVertexCount);uploadStatic(landmarkBuffer,landmarkMesh,landmarkVertexCount);
 }
-bool touchingLadder(){for(const auto&entry:blocks.entries()){const auto&b=entry.second;if(b.shape!=4)continue;if(std::abs(player.x-float(b.x))>.94F||std::abs(player.z-float(b.z))>.94F)continue;const float bottom=terrain(float(b.x),float(b.z))+float(b.y-1),top=bottom+1.0F;if(player.y+1.8F>bottom-.25F&&player.y<top+.45F)return true;}return false;}
+bool touchingLadder(){
+ for(const auto&entry:blocks.entries()){
+  const auto&b=entry.second;if(!voxel_is_climbable(b))continue;
+  float lx=0.0F,lz=0.0F;voxel_local_xz(b,player.x,player.z,lx,lz);
+  if(std::abs(lx)>.78F||std::abs(lz)>.78F)continue;
+  const float bottom=terrain(float(b.x),float(b.z))+float(b.y-1),top=bottom+1.0F;
+  if(player.y+1.8F>bottom-.25F&&player.y<top+.45F)return true;
+ }
+ return false;
+}
 float supportHeight(float px,float pz){
  float floor=terrain(px,pz);
  const int cx=int(std::floor(px+.5F)),cz=int(std::floor(pz+.5F));
  for(int x=cx-1;x<=cx+1;++x)for(int z=cz-1;z<=cz+1;++z){
-  if(std::abs(px-float(x))>=.78F||std::abs(pz-float(z))>=.78F)continue;
-  const auto*top=blocks.highest_at(x,z);
-  if(top)floor=std::max(floor,terrain(float(x),float(z))+float(top->y));
+  const auto*top=blocks.highest_at(x,z);if(!top)continue;
+  const float surface=voxel_surface_height(*top,px,pz,terrain(float(x),float(z)));
+  if(std::isfinite(surface))floor=std::max(floor,surface);
  }
  return floor;
 }
@@ -250,14 +265,11 @@ void removeBlockCollider(int x,int y,int z){
  blockPhysicsBodies.erase(it);
 }
 void rebuildPhysicsWorld(){
- useJoltPhysics=physicsWorld.initialize();
- playerPhysicsBody=0;terrainPhysicsBody=0;blockPhysicsBodies.clear();
- if(!useJoltPhysics)return;
- physicsWorld.clear_bodies();
- terrainPhysicsBody=physicsWorld.create_box({0.0F,-.1F,0.0F},{256.0F,.1F,256.0F},false);
- playerPhysicsBody=physicsWorld.create_box({player.x,player.y+.9F,player.z},{.38F,.9F,.38F},true);
- if(!terrainPhysicsBody||!playerPhysicsBody){useJoltPhysics=false;physicsWorld.clear_bodies();return;}
- for(const auto&entry:blocks.entries())addBlockCollider(entry.second);
+ // The streamed terrain is non-flat and blocks have non-box collision profiles.
+ // Use the shape-aware character controller until matching Jolt terrain and
+ // convex colliders are available, rather than colliding with invisible cubes.
+ useJoltPhysics=false;playerPhysicsBody=0;terrainPhysicsBody=0;
+ blockPhysicsBodies.clear();physicsWorld.clear_bodies();
 }
 
 void rotateBlockPart(std::vector<Vertex>&part,const VoxelBlock&b){const float a=float(b.rotation)*pi*.5F,c=std::cos(a),sn=std::sin(a);for(auto&v:part){const float dx=v.x-float(b.x),dz=v.z-float(b.z);v.x=float(b.x)+dx*c+dz*sn;v.z=float(b.z)-dx*sn+dz*c;}}
@@ -311,10 +323,7 @@ void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds
   if(useJoltPhysics)return;
  }
  auto overlapsBlock=[&](float px,float py,float pz,const VoxelBlock&block){
-  const float blockBottom=terrain(float(block.x),float(block.z))+float(block.y-1);
-  const float blockTop=blockBottom+1.0F;
-  const bool horizontal=std::abs(px-float(block.x))<.82F&&std::abs(pz-float(block.z))<.82F;
-  return horizontal&&py+1.78F>blockBottom+.015F&&py<blockTop-.015F;
+  return voxel_overlaps_player(block,px,py,pz,1.78F,terrain(float(block.x),float(block.z)));
  };
  for(std::uint32_t tick=0;tick<frame.fixed_updates;++tick){
   const V3 targetVelocity=scale(desired,moveSpeed);
@@ -322,12 +331,16 @@ void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds
   const float blend=std::min(1.0F,response*fixedDt);
   horizontalVelocity=add(horizontalVelocity,scale(sub(targetVelocity,horizontalVelocity),blend));
   const float nextX=player.x+horizontalVelocity.x*fixedDt;
+  const float stepFloorX=supportHeight(nextX,player.z);
+  if(stepFloorX-player.y<=.56F&&stepFloorX>=player.y-.12F)player.y=stepFloorX;
   bool blockedX=false;
   for(int bx=int(std::floor(nextX))-1;bx<=int(std::floor(nextX))+1&&!blockedX;++bx)
    for(int bz=int(std::floor(player.z))-1;bz<=int(std::floor(player.z))+1&&!blockedX;++bz)
     for(int by=1;by<=15;++by){const auto*block=blocks.find(bx,by,bz);if(block&&overlapsBlock(nextX,player.y,player.z,*block)){blockedX=true;break;}}
   if(!blockedX)player.x=nextX;else horizontalVelocity.x=0;
   const float nextZ=player.z+horizontalVelocity.z*fixedDt;
+  const float stepFloorZ=supportHeight(player.x,nextZ);
+  if(stepFloorZ-player.y<=.56F&&stepFloorZ>=player.y-.12F)player.y=stepFloorZ;
   bool blockedZ=false;
   for(int bx=int(std::floor(player.x))-1;bx<=int(std::floor(player.x))+1&&!blockedZ;++bx)
    for(int bz=int(std::floor(nextZ))-1;bz<=int(std::floor(nextZ))+1&&!blockedZ;++bz)
@@ -336,17 +349,13 @@ void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds
   if(inputLength>.06F&&std::sqrt(horizontalVelocity.x*horizontalVelocity.x+horizontalVelocity.z*horizontalVelocity.z)>.08F)
    playerFacing=std::atan2(-horizontalVelocity.x,-horizontalVelocity.z);
 
-  float floor=terrain(player.x,player.z);
-  verticalVelocity-=19.0F*fixedDt;
+  float floor=supportHeight(player.x,player.z);
+  const bool climbing=touchingLadder()&&std::abs(forward)>.12F;
+  if(climbing){verticalVelocity=forward*4.0F;grounded=false;}
+  else verticalVelocity-=19.0F*fixedDt;
   const float previousY=player.y;
   player.y+=verticalVelocity*fixedDt;
-  for(int bx=int(std::floor(player.x))-1;bx<=int(std::floor(player.x))+1;++bx)
-   for(int bz=int(std::floor(player.z))-1;bz<=int(std::floor(player.z))+1;++bz)
-    for(int by=1;by<=15;++by){const auto*block=blocks.find(bx,by,bz);if(block&&std::abs(player.x-float(block->x))<.78F&&std::abs(player.z-float(block->z))<.78F){
-     const float top=terrain(float(block->x),float(block->z))+float(block->y);
-     if(previousY>=top-.04F&&player.y<=top&&verticalVelocity<=0.0F)floor=std::max(floor,top);
-    }}
-  if(player.y<=floor){player.y=floor;verticalVelocity=0;grounded=true;}
+  if(player.y<=floor&&verticalVelocity<=0.0F){player.y=floor;verticalVelocity=0;grounded=true;}
   const float horizontalSpeed=std::sqrt(horizontalVelocity.x*horizontalVelocity.x+horizontalVelocity.z*horizontalVelocity.z);
   characterWalkPhase+=horizontalSpeed*fixedDt*1.35F;
  }
@@ -379,11 +388,9 @@ void tap_build_world(bool remove) noexcept {
  if(selectedMaterial<0||blocks.size()>=1500)return;
  const VoxelCoord place=hit.ground?hit.voxel:(hit.has_previous?hit.previous:VoxelCoord{hit.voxel.x,hit.voxel.y+1,hit.voxel.z});
  if(place.y<1||place.y>15||blocks.find(place.x,place.y,place.z))return;
- const float bottom=terrain(float(place.x),float(place.z))+float(place.y-1),top=bottom+1.0F;
- const bool intersects=std::abs(player.x-float(place.x))<.82F&&std::abs(player.z-float(place.z))<.82F&&
-  player.y+1.78F>bottom+.015F&&player.y<top-.015F;
- if(intersects)return;
- blocks.insert({place.x,place.y,place.z,selectedMaterial,selectedShape,int(std::lround(cameraYaw/(pi*.5F)))&3});
+ const VoxelBlock candidate{place.x,place.y,place.z,selectedMaterial,selectedShape,int(std::lround(cameraYaw/(pi*.5F)))&3};
+ if(voxel_overlaps_player(candidate,player.x,player.y,player.z,1.78F,terrain(float(place.x),float(place.z))))return;
+ blocks.insert(candidate);
  if(const auto*placed=blocks.find(place.x,place.y,place.z))addBlockCollider(*placed);
 }
 std::string save_android_world() {
