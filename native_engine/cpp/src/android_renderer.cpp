@@ -304,6 +304,9 @@ void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds
    for(int bz=int(std::floor(nextZ))-1;bz<=int(std::floor(nextZ))+1&&!blockedZ;++bz)
     for(int by=1;by<=15;++by){const auto*block=blocks.find(bx,by,bz);if(block&&overlapsBlock(player.x,player.y,nextZ,*block)){blockedZ=true;break;}}
   if(!blockedZ)player.z=nextZ;else horizontalVelocity.z=0;
+  if(inputLength>.06F&&std::sqrt(horizontalVelocity.x*horizontalVelocity.x+horizontalVelocity.z*horizontalVelocity.z)>.08F)
+   playerFacing=std::atan2(horizontalVelocity.x,-horizontalVelocity.z);
+
   float floor=terrain(player.x,player.z);
   verticalVelocity-=19.0F*fixedDt;
   const float previousY=player.y;
@@ -408,22 +411,22 @@ void render_android_frame() noexcept {
   const float sn=std::sin(playerFacing),cs=std::cos(playerFacing);
   auto local=[&](float x,float y,float z){return V3{player.x+x*cs+z*sn,bodyY+y,player.z-x*sn+z*cs};};
   // Rounded, proportioned avatar: boots, trousers, jacket, sleeves, hands and a detailed head.
-  ellipsoid(world,local(-.135F,.19F+stride,.015F),{.105F,.20F,.12F},.16F,.19F,.25F,.88F,playerFacing);
-  ellipsoid(world,local(.135F,.19F-stride,.015F),{.105F,.20F,.12F},.16F,.19F,.25F,.88F,playerFacing);
-  ellipsoid(world,local(-.135F,.075F+stride,.035F),{.115F,.075F,.16F},.12F,.13F,.17F,.9F,playerFacing);
-  ellipsoid(world,local(.135F,.075F-stride,.035F),{.115F,.075F,.16F},.12F,.13F,.17F,.9F,playerFacing);
-  ellipsoid(world,local(0,.91F,0),{.31F,.43F,.19F},.12F,.34F,.58F,.78F,playerFacing);
-  ellipsoid(world,local(0,1.24F,-.005F),{.27F,.13F,.185F},.10F,.27F,.47F,.75F,playerFacing);
-  ellipsoid(world,local(-.365F,.99F-stride*.30F,0),{.125F,.34F,.13F},.78F,.48F,.29F,.78F,playerFacing);
-  ellipsoid(world,local(.365F,.99F+stride*.30F,0),{.125F,.34F,.13F},.78F,.48F,.29F,.78F,playerFacing);
-  ellipsoid(world,local(-.385F,.62F-stride*.30F,-.005F),{.105F,.12F,.11F},.78F,.48F,.29F,.8F,playerFacing);
-  ellipsoid(world,local(.385F,.62F+stride*.30F,-.005F),{.105F,.12F,.11F},.78F,.48F,.29F,.8F,playerFacing);
-  ellipsoid(world,local(0,1.38F,0),{.105F,.13F,.105F},.64F,.39F,.27F,.8F,playerFacing);
-  ellipsoid(world,local(0,1.66F,0),{.225F,.255F,.205F},.88F,.67F,.49F,.72F,playerFacing);
+  ellipsoid(world,local(-.135F,.19F+stride,.015F),{.105F,.20F,.12F},.16F,.19F,.25F,.88F,0.0F);
+  ellipsoid(world,local(.135F,.19F-stride,.015F),{.105F,.20F,.12F},.16F,.19F,.25F,.88F,0.0F);
+  ellipsoid(world,local(-.135F,.075F+stride,.035F),{.115F,.075F,.16F},.12F,.13F,.17F,.9F,0.0F);
+  ellipsoid(world,local(.135F,.075F-stride,.035F),{.115F,.075F,.16F},.12F,.13F,.17F,.9F,0.0F);
+  ellipsoid(world,local(0,.91F,0),{.31F,.43F,.19F},.12F,.34F,.58F,.78F,0.0F);
+  ellipsoid(world,local(0,1.24F,-.005F),{.27F,.13F,.185F},.10F,.27F,.47F,.75F,0.0F);
+  ellipsoid(world,local(-.365F,.99F-stride*.30F,0),{.125F,.34F,.13F},.78F,.48F,.29F,.78F,0.0F);
+  ellipsoid(world,local(.365F,.99F+stride*.30F,0),{.125F,.34F,.13F},.78F,.48F,.29F,.78F,0.0F);
+  ellipsoid(world,local(-.385F,.62F-stride*.30F,-.005F),{.105F,.12F,.11F},.78F,.48F,.29F,.8F,0.0F);
+  ellipsoid(world,local(.385F,.62F+stride*.30F,-.005F),{.105F,.12F,.11F},.78F,.48F,.29F,.8F,0.0F);
+  ellipsoid(world,local(0,1.38F,0),{.105F,.13F,.105F},.64F,.39F,.27F,.8F,0.0F);
+  ellipsoid(world,local(0,1.66F,0),{.225F,.255F,.205F},.88F,.67F,.49F,.72F,0.0F);
   // Hair and small front-facing eyes give the avatar a readable direction at gameplay distance.
-  ellipsoid(world,local(0,1.835F,-.012F),{.225F,.105F,.205F},.20F,.13F,.09F,.92F,playerFacing);
-  ellipsoid(world,local(-.078F,1.685F,-.184F),{.025F,.032F,.018F},.075F,.10F,.13F,.35F,playerFacing);
-  ellipsoid(world,local(.078F,1.685F,-.184F),{.025F,.032F,.018F},.075F,.10F,.13F,.35F,playerFacing);
+  ellipsoid(world,local(0,1.835F,-.012F),{.225F,.105F,.205F},.20F,.13F,.09F,.92F,0.0F);
+  ellipsoid(world,local(-.078F,1.685F,-.184F),{.025F,.032F,.018F},.075F,.10F,.13F,.35F,0.0F);
+  ellipsoid(world,local(.078F,1.685F,-.184F),{.025F,.032F,.018F},.075F,.10F,.13F,.35F,0.0F);
  }
  bindAndDraw(terrainBuffer,terrainVertexCount,m);
  bindAndDraw(landmarkBuffer,landmarkVertexCount,m);
