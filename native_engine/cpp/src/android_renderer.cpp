@@ -154,7 +154,8 @@ void rebuildBlockMeshIfNeeded(){
  if(lastShadowPhase<0.0F||std::abs(dayPhase-lastShadowPhase)>.0015F){lastShadowPhase=dayPhase;uploadedBlocksRevision=UINT64_MAX;}
  const std::uint64_t revision=blocks.revision();if(uploadedBlocksRevision==revision)return;
  blockMeshCache.clear();blockShadowMesh.clear();blockMeshCache.reserve(72U*blocks.size());blockShadowMesh.reserve(6U*blocks.size());
- const float sunHeight=std::sin(dayPhase*2.0F*pi);\n for(const auto&entry:blocks.entries()){const auto&b=entry.second;exposedVoxel(blockMeshCache,blocks,b);if(sunHeight>.08F&&b.shape!=4){const float h=std::max(0.0F,float(b.y)-.5F),shadowX=std::clamp(.42F*h/sunHeight,-3.0F,3.0F),shadowZ=std::clamp(-.36F*h/sunHeight,-3.0F,3.0F),gx=float(b.x),gz=float(b.z),gy=terrain(gx,gz)+.018F;quad(blockShadowMesh,{gx-.48F,gy,gz-.48F},{gx+.48F,gy,gz-.48F},{gx+shadowX+.48F,gy,gz+shadowZ+.48F},{gx+shadowX-.48F,gy,gz+shadowZ+.48F},.025F,.030F,.042F,.98F,0.0F,.22F);}}
+ const float sunHeight=std::sin(dayPhase*2.0F*pi);
+ for(const auto&entry:blocks.entries()){const auto&b=entry.second;exposedVoxel(blockMeshCache,blocks,b);if(sunHeight>.08F&&b.shape!=4){const float h=std::max(0.0F,float(b.y)-.5F),shadowX=std::clamp(.42F*h/sunHeight,-3.0F,3.0F),shadowZ=std::clamp(-.36F*h/sunHeight,-3.0F,3.0F),gx=float(b.x),gz=float(b.z),gy=terrain(gx,gz)+.018F;quad(blockShadowMesh,{gx-.48F,gy,gz-.48F},{gx+.48F,gy,gz-.48F},{gx+shadowX+.48F,gy,gz+shadowZ+.48F},{gx+shadowX-.48F,gy,gz+shadowZ+.48F},.025F,.030F,.042F,.98F,0.0F,.22F);}}
  if(!blocksBuffer)glGenBuffers(1,&blocksBuffer);
  glBindBuffer(GL_ARRAY_BUFFER,blocksBuffer);
  glBufferData(GL_ARRAY_BUFFER,GLsizeiptr(blockMeshCache.size()*sizeof(Vertex)),
