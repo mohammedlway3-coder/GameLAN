@@ -286,7 +286,7 @@ void appendVoxelShape(std::vector<Vertex>&out,const VoxelBlock&b,float y0,
  }else if(b.shape==2){
   const V3 a{x-.5F,y,z-.5F},bb{x+.5F,y,z-.5F},c{x+.5F,y,z+.5F},d{x-.5F,y,z+.5F};
   const V3 e{x-.5F,y+1.0F,z-.5F},f{x+.5F,y+1.0F,z-.5F};
-  quad(part,a,d,c,bb,r,g,bl,rough,metal,ao);
+  quad(part,a,bb,c,d,r,g,bl,rough,metal,ao);
   quad(part,a,e,f,bb,r,g,bl,rough,metal,ao);
   quad(part,e,d,c,f,r,g,bl,rough,metal,ao);
   quad(part,a,d,e,e,r,g,bl,rough,metal,ao);
