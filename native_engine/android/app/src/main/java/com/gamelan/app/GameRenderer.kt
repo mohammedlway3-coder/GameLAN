@@ -14,11 +14,13 @@ class GameRenderer(private val onFailure: (String) -> Unit, private val onSave: 
     @Volatile private var cameraFirst = false
     @Volatile private var cameraDistance = 5.5f
     @Volatile private var selectedMaterial = 0
+    @Volatile private var selectedShape = 0
     @Volatile private var pendingTap = 0
     @Volatile private var pendingJump = false
     private var appliedCameraFirst = false
     private var appliedZoom = cameraDistance
     private var appliedMaterial = selectedMaterial
+    private var appliedShape = selectedShape
     private var lastFrameNanos = 0L
     private var lastSaveNanos = 0L
 
@@ -59,7 +61,7 @@ class GameRenderer(private val onFailure: (String) -> Unit, private val onSave: 
                 nativeSetBlockMaterial(selectedMaterial)
                 appliedMaterial = selectedMaterial
             }
-            when (pendingTap) {
+            if (appliedShape != selectedShape) { nativeSetBlockShape(selectedShape); appliedShape = selectedShape }\n            when (pendingTap) {
                 1 -> nativeOnTap(false)
                 2 -> nativeOnTap(true)
             }
@@ -86,6 +88,7 @@ class GameRenderer(private val onFailure: (String) -> Unit, private val onSave: 
     fun setCameraZoom(distance: Float) { cameraDistance = distance.coerceIn(1.25f, 18f) }
     fun currentCameraZoom(): Float = cameraDistance
     fun setMaterial(material: Int) { selectedMaterial = material.coerceIn(-1, 4) }
+    fun setShape(shape: Int) { selectedShape = shape.coerceIn(0, 5) }
     fun placeBlock() { pendingTap = 1 }
     fun removeBlock() { pendingTap = 2 }
     fun jump() { pendingJump = true }
@@ -104,6 +107,7 @@ class GameRenderer(private val onFailure: (String) -> Unit, private val onSave: 
     private external fun nativeSetCameraMode(firstPerson: Boolean)
     private external fun nativeSetCameraZoom(distance: Float)
     private external fun nativeSetBlockMaterial(material: Int)
+    private external fun nativeSetBlockShape(shape: Int)
     private external fun nativeJump()
     private external fun nativeOnTap(remove: Boolean)
     private external fun nativeOnDrawFrame()
