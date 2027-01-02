@@ -275,7 +275,7 @@ void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds
       !physicsWorld.get_linear_velocity(playerPhysicsBody,updatedVelocity)){useJoltPhysics=false;break;}
    player={position.x,position.y-.9F,position.z};
    grounded=player.y<=supportHeight(player.x,player.z)+.07F&&updatedVelocity.y<=.15F;
-   if(inputLength>.06F)playerFacing=std::atan2(horizontalVelocity.x,-horizontalVelocity.z);
+   if(inputLength>.06F)playerFacing=std::atan2(-horizontalVelocity.x,-horizontalVelocity.z);
    characterWalkPhase+=std::sqrt(horizontalVelocity.x*horizontalVelocity.x+
                                   horizontalVelocity.z*horizontalVelocity.z)*fixedDt;
   }
@@ -305,7 +305,7 @@ void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds
     for(int by=1;by<=15;++by){const auto*block=blocks.find(bx,by,bz);if(block&&overlapsBlock(player.x,player.y,nextZ,*block)){blockedZ=true;break;}}
   if(!blockedZ)player.z=nextZ;else horizontalVelocity.z=0;
   if(inputLength>.06F&&std::sqrt(horizontalVelocity.x*horizontalVelocity.x+horizontalVelocity.z*horizontalVelocity.z)>.08F)
-   playerFacing=std::atan2(horizontalVelocity.x,-horizontalVelocity.z);
+   playerFacing=std::atan2(-horizontalVelocity.x,-horizontalVelocity.z);
 
   float floor=terrain(player.x,player.z);
   verticalVelocity-=19.0F*fixedDt;
@@ -318,6 +318,8 @@ void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds
      if(previousY>=top-.04F&&player.y<=top&&verticalVelocity<=0.0F)floor=std::max(floor,top);
     }}
   if(player.y<=floor){player.y=floor;verticalVelocity=0;grounded=true;}
+  const horizontalSpeed=std::sqrt(horizontalVelocity.x*horizontalVelocity.x+horizontalVelocity.z*horizontalVelocity.z);
+  characterWalkPhase+=horizontalSpeed*fixedDt*1.35F;
  }
 }
 void set_android_camera_mode(bool first) noexcept {firstPerson=first;cameraPosition=add(player,{0,3,6});}
@@ -405,25 +407,27 @@ void render_android_frame() noexcept {
  // Static terrain and landmark meshes are generated once at renderer startup.
  // Player body is visible in third person; first person places the camera at eye height.
  if(!firstPerson){
-  const float stride=std::sin(characterWalkPhase)*.12F;
-  const float bob=std::abs(std::sin(characterWalkPhase))*.025F;
+  const float gait=std::sin(characterWalkPhase);
+  const float stride=gait*.19F;
+  const float legLift=std::max(0.0F,std::cos(characterWalkPhase*2.0F))*.045F;
+  const float bob=std::abs(gait)*.025F;
   const float bodyY=player.y+bob;
   const float sn=std::sin(playerFacing),cs=std::cos(playerFacing);
   auto local=[&](float x,float y,float z){return V3{player.x+x*cs+z*sn,bodyY+y,player.z-x*sn+z*cs};};
-  // Rounded, proportioned avatar: boots, trousers, jacket, sleeves, hands and a detailed head.
-  ellipsoid(world,local(-.135F,.19F+stride,.015F),{.105F,.20F,.12F},.16F,.19F,.25F,.88F,0.0F);
-  ellipsoid(world,local(.135F,.19F-stride,.015F),{.105F,.20F,.12F},.16F,.19F,.25F,.88F,0.0F);
-  ellipsoid(world,local(-.135F,.075F+stride,.035F),{.115F,.075F,.16F},.12F,.13F,.17F,.9F,0.0F);
-  ellipsoid(world,local(.135F,.075F-stride,.035F),{.115F,.075F,.16F},.12F,.13F,.17F,.9F,0.0F);
+  // Longer legs remain visibly separated from the jacket, with alternating foot lift.
+  ellipsoid(world,local(-.135F,.245F+legLift,-stride),{.112F,.235F,.125F},.16F,.19F,.25F,.88F,0.0F);
+  ellipsoid(world,local(.135F,.245F+legLift,stride),{.112F,.235F,.125F},.16F,.19F,.25F,.88F,0.0F);
+  ellipsoid(world,local(-.135F,.055F+legLift,-stride*1.12F),{.12F,.075F,.17F},.12F,.13F,.17F,.9F,0.0F);
+  ellipsoid(world,local(.135F,.055F+legLift,stride*1.12F),{.12F,.075F,.17F},.12F,.13F,.17F,.9F,0.0F);
   ellipsoid(world,local(0,.91F,0),{.31F,.43F,.19F},.12F,.34F,.58F,.78F,0.0F);
   ellipsoid(world,local(0,1.24F,-.005F),{.27F,.13F,.185F},.10F,.27F,.47F,.75F,0.0F);
-  ellipsoid(world,local(-.365F,.99F-stride*.30F,0),{.125F,.34F,.13F},.78F,.48F,.29F,.78F,0.0F);
-  ellipsoid(world,local(.365F,.99F+stride*.30F,0),{.125F,.34F,.13F},.78F,.48F,.29F,.78F,0.0F);
-  ellipsoid(world,local(-.385F,.62F-stride*.30F,-.005F),{.105F,.12F,.11F},.78F,.48F,.29F,.8F,0.0F);
-  ellipsoid(world,local(.385F,.62F+stride*.30F,-.005F),{.105F,.12F,.11F},.78F,.48F,.29F,.8F,0.0F);
+  // Arms swing opposite the legs for a more balanced walk cycle.
+  ellipsoid(world,local(-.365F,.99F+stride*.48F,0),{.125F,.34F,.13F},.78F,.48F,.29F,.78F,0.0F);
+  ellipsoid(world,local(.365F,.99F-stride*.48F,0),{.125F,.34F,.13F},.78F,.48F,.29F,.78F,0.0F);
+  ellipsoid(world,local(-.385F,.62F+stride*.48F,-.005F),{.105F,.12F,.11F},.78F,.48F,.29F,.8F,0.0F);
+  ellipsoid(world,local(.385F,.62F-stride*.48F,-.005F),{.105F,.12F,.11F},.78F,.48F,.29F,.8F,0.0F);
   ellipsoid(world,local(0,1.38F,0),{.105F,.13F,.105F},.64F,.39F,.27F,.8F,0.0F);
   ellipsoid(world,local(0,1.66F,0),{.225F,.255F,.205F},.88F,.67F,.49F,.72F,0.0F);
-  // Hair and small front-facing eyes give the avatar a readable direction at gameplay distance.
   ellipsoid(world,local(0,1.835F,-.012F),{.225F,.105F,.205F},.20F,.13F,.09F,.92F,0.0F);
   ellipsoid(world,local(-.078F,1.685F,-.184F),{.025F,.032F,.018F},.075F,.10F,.13F,.35F,0.0F);
   ellipsoid(world,local(.078F,1.685F,-.184F),{.025F,.032F,.018F},.075F,.10F,.13F,.35F,0.0F);
