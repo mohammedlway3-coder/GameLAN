@@ -221,7 +221,7 @@ bool load_android_world(const std::string&data) noexcept {
   if(!(in>>magic>>px>>py>>pz>>loadedYaw>>loadedPitch>>loadedZoom>>loadedFirst>>count)||magic!="GLW1"||count>1500)return false;
   if(!std::isfinite(px)||!std::isfinite(py)||!std::isfinite(pz)||!std::isfinite(loadedYaw)||!std::isfinite(loadedPitch)||!std::isfinite(loadedZoom))return false;
   VoxelWorld restored;restored.reserve(count);
-  for(std::size_t i=0;i<count;++i){Block b{};if(!(in>>b.x>>b.y>>b.z>>b.material))return false;if(std::abs(b.x)>100000||std::abs(b.z)>100000||b.y<1||b.y>15||b.material<0||b.material>4)return false;if(!restored.insert(b))return false;}
+  for(std::size_t i=0;i<count;++i){VoxelBlock b{};if(!(in>>b.x>>b.y>>b.z>>b.material))return false;if(std::abs(b.x)>100000||std::abs(b.z)>100000||b.y<1||b.y>15||b.material<0||b.material>4)return false;if(!restored.insert(b))return false;}
   std::string extra;if(in>>extra)return false;
   blocks=std::move(restored);player={px,py,pz};yaw=loadedYaw;pitch=std::clamp(loadedPitch,-1.05F,.78F);cameraDistance=std::clamp(loadedZoom,1.25F,18.0F);smoothedCameraDistance=cameraDistance;firstPerson=loadedFirst;horizontalVelocity={0,0,0};return true;
  }catch(...){return false;}
