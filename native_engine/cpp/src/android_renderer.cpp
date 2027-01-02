@@ -230,6 +230,13 @@ void tap_build_world(bool remove) noexcept {
   const int x=int(std::floor(point.x+.5F));
   const int z=int(std::floor(point.z+.5F));
   const float ground=terrain(float(x),float(z));
+  // Check the ground crossing before converting to a voxel height, since a
+  // ray just below the terrain surface would otherwise produce y == 0.
+  if(point.y<=ground+.04F){
+   placeX=x;placeY=1;placeZ=z;
+   found=true;
+   break;
+  }
   const int y=int(std::floor(point.y-ground))+1;
   if(y<1||y>15)continue;
   const auto* block=blocks.find(x,y,z);
@@ -237,13 +244,6 @@ void tap_build_world(bool remove) noexcept {
    hitX=x;hitY=y;hitZ=z;
    if(havePrevious){placeX=previousX;placeY=previousY;placeZ=previousZ;}
    else {placeX=x;placeY=y+1;placeZ=z;}
-   found=true;
-   break;
-  }
-  // The terrain is also a valid placement surface. The first cell above it
-  // is the only valid voxel to place when the reticle reaches bare ground.
-  if(point.y<=ground+.04F){
-   placeX=x;placeY=1;placeZ=z;
    found=true;
    break;
   }
