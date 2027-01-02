@@ -61,7 +61,8 @@ class GameRenderer(private val onFailure: (String) -> Unit, private val onSave: 
                 nativeSetBlockMaterial(selectedMaterial)
                 appliedMaterial = selectedMaterial
             }
-            if (appliedShape != selectedShape) { nativeSetBlockShape(selectedShape); appliedShape = selectedShape }\n            when (pendingTap) {
+            if (appliedShape != selectedShape) { nativeSetBlockShape(selectedShape); appliedShape = selectedShape }
+            when (pendingTap) {
                 1 -> nativeOnTap(false)
                 2 -> nativeOnTap(true)
             }
