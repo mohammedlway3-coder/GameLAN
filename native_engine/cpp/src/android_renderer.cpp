@@ -3,6 +3,7 @@
 #include "gamelan/material.hpp"
 #include "gamelan/voxel_world.hpp"
 #include "gamelan/voxel_raycast.hpp"
+#include "gamelan/physics_world.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -12,6 +13,7 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include <unordered_map>
 
 namespace gamelan {
 namespace {
@@ -26,6 +28,10 @@ V3 renderEye{0,0,0};
 float dayPhase = .22F;
 int width = 1, height = 1;
 VoxelWorld blocks;
+PhysicsWorld physicsWorld;
+PhysicsBodyHandle playerPhysicsBody=0, terrainPhysicsBody=0;
+std::unordered_map<VoxelCoord,PhysicsBodyHandle,VoxelCoordHash> blockPhysicsBodies;
+bool useJoltPhysics=false;
 std::vector<Vertex> terrainMesh, landmarkMesh;
 V3 player{0, 0, 0};
 V3 horizontalVelocity{0, 0, 0};
@@ -123,6 +129,42 @@ void drawDynamic(const std::vector<Vertex>&vertices,const std::array<float,16>&m
  bindAndDraw(buffer,GLsizei(vertices.size()),m);
 }
 float terrain(float x,float z){return .055F*std::sin(x*.12F)*std::cos(z*.10F)+.025F*std::sin((x+z)*.16F); }
+float supportHeight(float px,float pz){
+ float floor=terrain(px,pz);
+ const int cx=int(std::floor(px+.5F)),cz=int(std::floor(pz+.5F));
+ for(int x=cx-1;x<=cx+1;++x)for(int z=cz-1;z<=cz+1;++z){
+  if(std::abs(px-float(x))>=.78F||std::abs(pz-float(z))>=.78F)continue;
+  const auto*top=blocks.highest_at(x,z);
+  if(top)floor=std::max(floor,terrain(float(x),float(z))+float(top->y));
+ }
+ return floor;
+}
+void addBlockCollider(const VoxelBlock&b){
+ if(!useJoltPhysics)return;
+ const VoxelCoord key{b.x,b.y,b.z};
+ if(blockPhysicsBodies.find(key)!=blockPhysicsBodies.end())return;
+ const auto handle=physicsWorld.create_box(
+  {float(b.x),terrain(float(b.x),float(b.z))+float(b.y)-.5F,float(b.z)},
+  {.5F,.5F,.5F},false);
+ if(handle)blockPhysicsBodies.emplace(key,handle);
+}
+void removeBlockCollider(int x,int y,int z){
+ const auto it=blockPhysicsBodies.find(VoxelCoord{x,y,z});
+ if(it==blockPhysicsBodies.end())return;
+ physicsWorld.remove_body(it->second);
+ blockPhysicsBodies.erase(it);
+}
+void rebuildPhysicsWorld(){
+ useJoltPhysics=physicsWorld.initialize();
+ playerPhysicsBody=0;terrainPhysicsBody=0;blockPhysicsBodies.clear();
+ if(!useJoltPhysics)return;
+ physicsWorld.clear_bodies();
+ terrainPhysicsBody=physicsWorld.create_box({0.0F,-.1F,0.0F},{256.0F,.1F,256.0F},false);
+ playerPhysicsBody=physicsWorld.create_box({player.x,player.y+.9F,player.z},{.38F,.9F,.38F},true);
+ if(!terrainPhysicsBody||!playerPhysicsBody){useJoltPhysics=false;physicsWorld.clear_bodies();return;}
+ for(const auto&entry:blocks.entries())addBlockCollider(entry.second);
+}
+
 void exposedVoxel(std::vector<Vertex>&out,const VoxelWorld&world,const VoxelBlock&b){
  const float x0=float(b.x)-.5F,x1=float(b.x)+.5F,z0=float(b.z)-.5F,z1=float(b.z)+.5F;
  const float y0=terrain(float(b.x),float(b.z))+float(b.y-1),y1=y0+1.0F;
@@ -175,7 +217,7 @@ void buildStaticWorld(){
  uploadStatic(landmarkBuffer,landmarkMesh,landmarkVertexCount);
 }
 }
-bool initialize_android_renderer() noexcept {blocks.clear();player={0,terrain(0,0),0};yaw=0;pitch=-.10F;cameraYaw=0;cameraPitch=-.10F;cameraDistance=5.5F;smoothedCameraDistance=5.5F;horizontalVelocity={0,0,0};cameraPosition={0,3,6};verticalVelocity=0;grounded=true;selectedMaterial=-1;simulationClock.reset();firstPerson=false;if(!init())return false;buildStaticWorld();return true;}
+bool initialize_android_renderer() noexcept {blocks.clear();player={0,terrain(0,0),0};yaw=0;pitch=-.10F;cameraYaw=0;cameraPitch=-.10F;cameraDistance=5.5F;smoothedCameraDistance=5.5F;horizontalVelocity={0,0,0};cameraPosition={0,3,6};verticalVelocity=0;grounded=true;selectedMaterial=-1;simulationClock.reset();firstPerson=false;if(!init())return false;buildStaticWorld();rebuildPhysicsWorld();return true;}
 void resize_android_renderer(int w,int h) noexcept {width=std::max(1,w);height=std::max(1,h);glViewport(0,0,width,height);}
 void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds) noexcept {
  yaw+=lx*.65F;pitch=std::clamp(pitch-ly*.62F,-1.05F,.78F);
@@ -188,6 +230,27 @@ void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds
  const float inputLength=std::sqrt(dot(desired,desired));
  if(inputLength>1.0F)desired=scale(desired,1.0F/inputLength);
  const float moveSpeed=6.0F;
+ if(useJoltPhysics&&playerPhysicsBody!=0){
+  for(std::uint32_t tick=0;tick<frame.fixed_updates;++tick){
+   const V3 targetVelocity=scale(desired,moveSpeed);
+   const float response=(inputLength>.06F)?18.0F:12.0F;
+   const float blend=std::min(1.0F,response*fixedDt);
+   horizontalVelocity=add(horizontalVelocity,scale(sub(targetVelocity,horizontalVelocity),blend));
+   PhysicsVector velocity{};
+   if(!physicsWorld.get_linear_velocity(playerPhysicsBody,velocity)){useJoltPhysics=false;break;}
+   if(!physicsWorld.set_linear_velocity(playerPhysicsBody,{horizontalVelocity.x,velocity.y,horizontalVelocity.z})||
+      !physicsWorld.step(fixedDt)){useJoltPhysics=false;break;}
+   PhysicsVector position{},updatedVelocity{};
+   if(!physicsWorld.get_position(playerPhysicsBody,position)||
+      !physicsWorld.get_linear_velocity(playerPhysicsBody,updatedVelocity)){useJoltPhysics=false;break;}
+   player={position.x,position.y-.9F,position.z};
+   grounded=player.y<=supportHeight(player.x,player.z)+.07F&&updatedVelocity.y<=.15F;
+   if(inputLength>.06F)playerFacing=std::atan2(horizontalVelocity.x,-horizontalVelocity.z);
+   characterWalkPhase+=std::sqrt(horizontalVelocity.x*horizontalVelocity.x+
+                                  horizontalVelocity.z*horizontalVelocity.z)*fixedDt;
+  }
+  if(useJoltPhysics)return;
+ }
  auto overlapsBlock=[&](float px,float py,float pz,const VoxelBlock&block){
   const float blockBottom=terrain(float(block.x),float(block.z))+float(block.y-1);
   const float blockTop=blockBottom+1.0F;
@@ -226,7 +289,17 @@ void update_android_input(float mx,float my,float lx,float ly,float deltaSeconds
 }
 void set_android_camera_mode(bool first) noexcept {firstPerson=first;cameraPosition=add(player,{0,3,6});}
 void set_android_camera_zoom(float distance) noexcept {cameraDistance=std::clamp(distance,1.25F,18.0F);}
-void jump_android_player() noexcept {if(grounded){verticalVelocity=7.2F;grounded=false;}}
+void jump_android_player() noexcept {
+ if(!grounded)return;
+ if(useJoltPhysics&&playerPhysicsBody!=0){
+  PhysicsVector velocity{};
+  if(physicsWorld.get_linear_velocity(playerPhysicsBody,velocity)){
+   velocity.y=7.2F;physicsWorld.set_linear_velocity(playerPhysicsBody,velocity);grounded=false;
+  }
+  return;
+ }
+ verticalVelocity=7.2F;grounded=false;
+}
 void set_android_block_material(int material) noexcept {selectedMaterial=std::clamp(material,-1,4);}
 void tap_build_world(bool remove) noexcept {
  V3 eye=cameraPosition;V3 direction;
@@ -237,7 +310,7 @@ void tap_build_world(bool remove) noexcept {
  if(!hit.hit)return;
  const V3 hitPoint=add(eye,scale(direction,hit.distance)),offset=sub(hitPoint,player);
  if(dot(offset,offset)>144.0F)return;
- if(remove){if(!hit.ground)blocks.erase(hit.voxel.x,hit.voxel.y,hit.voxel.z);return;}
+ if(remove){if(!hit.ground){removeBlockCollider(hit.voxel.x,hit.voxel.y,hit.voxel.z);blocks.erase(hit.voxel.x,hit.voxel.y,hit.voxel.z);}return;}
  if(selectedMaterial<0||blocks.size()>=1500)return;
  const VoxelCoord place=hit.ground?hit.voxel:(hit.has_previous?hit.previous:VoxelCoord{hit.voxel.x,hit.voxel.y+1,hit.voxel.z});
  if(place.y<1||place.y>15||blocks.find(place.x,place.y,place.z))return;
@@ -246,6 +319,7 @@ void tap_build_world(bool remove) noexcept {
   player.y+1.78F>bottom+.015F&&player.y<top-.015F;
  if(intersects)return;
  blocks.insert({place.x,place.y,place.z,selectedMaterial});
+ if(const auto*placed=blocks.find(place.x,place.y,place.z))addBlockCollider(*placed);
 }
 std::string save_android_world() {
  std::ostringstream out;
@@ -261,7 +335,7 @@ bool load_android_world(const std::string&data) noexcept {
   VoxelWorld restored;restored.reserve(count);
   for(std::size_t i=0;i<count;++i){VoxelBlock b{};if(!(in>>b.x>>b.y>>b.z>>b.material))return false;if(std::abs(b.x)>100000||std::abs(b.z)>100000||b.y<1||b.y>15||b.material<0||b.material>4)return false;if(!restored.insert(b))return false;}
   std::string extra;if(in>>extra)return false;
-  blocks=std::move(restored);uploadedBlocksRevision=UINT64_MAX;player={px,py,pz};yaw=loadedYaw;pitch=std::clamp(loadedPitch,-1.05F,.78F);cameraDistance=std::clamp(loadedZoom,1.25F,18.0F);smoothedCameraDistance=cameraDistance;firstPerson=loadedFirst;horizontalVelocity={0,0,0};return true;
+  blocks=std::move(restored);uploadedBlocksRevision=UINT64_MAX;player={px,py,pz};yaw=loadedYaw;pitch=std::clamp(loadedPitch,-1.05F,.78F);cameraDistance=std::clamp(loadedZoom,1.25F,18.0F);smoothedCameraDistance=cameraDistance;firstPerson=loadedFirst;horizontalVelocity={0,0,0};rebuildPhysicsWorld();return true;
  }catch(...){return false;}
 }
 void render_android_frame() noexcept {
