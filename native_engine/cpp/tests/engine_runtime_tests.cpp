@@ -48,7 +48,8 @@ int main() {
     assert(world.size() == 3);
     const auto inserted_revision=world.revision();
     assert(inserted_revision>=3);
-    assert(world.find(2, 1, -3) != nullptr);\n    assert(world.find(2, 1, -3)->shape == 2 && world.find(2, 1, -3)->rotation == 3);
+    assert(world.find(2, 1, -3) != nullptr);
+    assert(world.find(2, 1, -3)->shape == 2 && world.find(2, 1, -3)->rotation == 3);
     assert(world.find(2, 4, -3)->material == 2);
     assert(world.highest_at(2, -3)->y == 4);
     assert(world.highest_at(99, 99) == nullptr);
