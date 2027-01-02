@@ -1,5 +1,6 @@
 #include "gamelan/engine_runtime.hpp"
 #include "gamelan/material.hpp"
+#include "gamelan/voxel_world.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -33,5 +34,26 @@ int main() {
     assert(gamelan::BlockMaterialLibrary::get(100).name == gamelan::BlockMaterialLibrary::get(4).name);
     const gamelan::MaterialProperties invalid_material{"bad", {1.2F, 0, 0}, 0.5F, 0, 1};
     assert(!gamelan::BlockMaterialLibrary::valid(invalid_material));
+
+    gamelan::VoxelWorld world;
+    assert(world.empty());
+    assert(world.insert({2, 1, -3, 0}));
+    assert(world.insert({2, 4, -3, 2}));
+    assert(world.insert({-5, 2, 8, 1}));
+    assert(!world.insert({2, 4, -3, 3}));
+    assert(world.size() == 3);
+    assert(world.find(2, 1, -3) != nullptr);
+    assert(world.find(2, 4, -3)->material == 2);
+    assert(world.highest_at(2, -3)->y == 4);
+    assert(world.highest_at(99, 99) == nullptr);
+    assert(world.erase(2, 4, -3));
+    assert(world.highest_at(2, -3)->y == 1);
+    assert(!world.erase(2, 4, -3));
+    gamelan::VoxelWorld::Storage snapshot;
+    snapshot.emplace(gamelan::VoxelCoord{7, 3, 9}, gamelan::VoxelBlock{7, 3, 9, 4});
+    assert(world.assign(snapshot));
+    assert(world.size() == 1 && world.highest_at(7, 9)->material == 4);
+    world.clear();
+    assert(world.empty() && world.highest_at(7, 9) == nullptr);
     return 0;
 }
