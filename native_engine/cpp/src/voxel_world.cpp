@@ -19,7 +19,10 @@ std::size_t VoxelWorld::ColumnHash::operator()(const ColumnCoord& c) const noexc
 }
 bool VoxelWorld::insert(VoxelBlock b) {
  const VoxelCoord p{b.x,b.y,b.z};const auto [it,added]=blocks_.emplace(p,b);
- if (added) {\n  columns_[ColumnCoord{b.x,b.z}].insert(b.y);\n }\n return added;
+ if (added) {
+  columns_[ColumnCoord{b.x,b.z}].insert(b.y);
+ }
+ return added;
 }
 bool VoxelWorld::erase(int x,int y,int z) noexcept {
  if(blocks_.erase(VoxelCoord{x,y,z})==0)return false;
