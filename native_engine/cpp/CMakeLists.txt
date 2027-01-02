@@ -4,6 +4,7 @@ project(gamelan_runtime LANGUAGES CXX)
 add_library(gamelan_runtime STATIC
     src/engine_runtime.cpp
     src/material.cpp
+    src/voxel_world.cpp
 )
 
 target_include_directories(gamelan_runtime PUBLIC include)
@@ -28,6 +29,7 @@ if(ANDROID)
         src/android_renderer.cpp
         src/engine_runtime.cpp
         src/material.cpp
+        src/voxel_world.cpp
     )
     target_include_directories(gamelan_android_jni PRIVATE include)
     target_compile_features(gamelan_android_jni PRIVATE cxx_std_20)
