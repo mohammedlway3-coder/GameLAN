@@ -58,7 +58,7 @@ std::array<float,16> lookAt(V3 eye,V3 center,V3 up){
 GLuint shader(GLenum type,const char*src){GLuint s=glCreateShader(type);glShaderSource(s,1,&src,nullptr);glCompileShader(s);GLint ok=0;glGetShaderiv(s,GL_COMPILE_STATUS,&ok);if(!ok){glDeleteShader(s);return 0;}return s;}
 bool init(){
  const char*vs="#version 300 es\nin vec3 aPosition;in vec3 aColor;uniform mat4 uMvp;out vec3 vColor;out vec3 vWorld;void main(){vColor=aColor;vWorld=aPosition;gl_Position=uMvp*vec4(aPosition,1.0);}";
- const char*fs="#version 300 es\nprecision mediump float;in vec3 vColor;in vec3 vWorld;uniform vec3 uEye;uniform vec3 uFogColor;out vec4 fragColor;void main(){float fog=smoothstep(52.0,118.0,length(vWorld-uEye));fragColor=vec4(mix(vColor,uFogColor,fog),1.0);}";
+ const char*fs="#version 300 es\nprecision mediump float;in vec3 vColor;in vec3 vWorld;uniform vec3 uEye;uniform vec3 uFogColor;out vec4 fragColor;void main(){vec3 dx=dFdx(vWorld);vec3 dy=dFdy(vWorld);vec3 normal=normalize(cross(dx,dy));float diffuse=abs(dot(normal,normalize(vec3(-0.42,0.82,0.36))));float lighting=0.48+0.52*diffuse;vec3 litColor=vColor*lighting;float fog=smoothstep(52.0,118.0,length(vWorld-uEye));fragColor=vec4(mix(litColor,uFogColor,fog),1.0);}";
  GLuint v=shader(GL_VERTEX_SHADER,vs),f=shader(GL_FRAGMENT_SHADER,fs);if(!v||!f)return false;
  program=glCreateProgram();glAttachShader(program,v);glAttachShader(program,f);glBindAttribLocation(program,0,"aPosition");glBindAttribLocation(program,1,"aColor");glLinkProgram(program);glDeleteShader(v);glDeleteShader(f);
  GLint ok=0;glGetProgramiv(program,GL_LINK_STATUS,&ok);if(!ok){glDeleteProgram(program);program=0;return false;}
