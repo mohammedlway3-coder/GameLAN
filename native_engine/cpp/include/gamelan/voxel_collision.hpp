@@ -59,6 +59,15 @@ inline float voxel_player_surface_height(const VoxelBlock& block, float world_x,
     return surface;
 }
 
+inline float voxel_step_height(const VoxelBlock& block, float world_x,
+                                  float world_z, float terrain_base) noexcept {
+    // Slopes use the centre sample to avoid floating the player above the ramp.
+    // Discrete steps use the footprint so the player can climb their leading edge.
+    if (block.shape == 2)
+        return voxel_surface_height(block, world_x, world_z, terrain_base);
+    return voxel_player_surface_height(block, world_x, world_z, terrain_base);
+}
+
 inline bool voxel_overlaps_player(const VoxelBlock& block, float world_x,
                                   float feet_y, float world_z,
                                   float player_height, float terrain_base) noexcept {
